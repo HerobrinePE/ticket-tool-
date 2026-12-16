@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.39
+// @version      4.41
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -31,13 +31,19 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+v4.40 - Commit Notifications, Update Now & 6-Hour Snooze
+- Pops up a themed notification whenever a new commit is pushed to HerobrinePE/ticket-tool- (showing the author, commit summary, and new release notes or commit bullets)
+- Updated notification actions to Update Now (opens Tampermonkey's install/update page in a new tab with quick fallback steps plus Copy Code and Open Raw) and Not Now (waits the full 6 hours across all open CRM tabs before reminding again)
+- Automatically clears the 6-hour snooze as soon as you update to the new version, while manual Check for Updates always checks immediately
+- This is a test update when, more will roll out eventually. 
+
+
 v4.39 - Built-In GitHub Update Checker (No CSP)
 - Moved GitHub update checking straight into the main script (no separate updater wrapper, no dynamic code execution, and no CSP blocks)
-- Checks /ticket-tool- automatically on startup and every 2 minutes while the tab is visible using ETag caching, with a raw-file fallback if the GitHub API is rate-limited
+- Checks HerobrinePE/ticket-tool- automatically on startup and every 2 minutes while the tab is visible using ETag caching, with a raw-file fallback if the GitHub API is rate-limited
 - Pulls release notes directly from UPDATE_LOG on each new commit (falling back to commit messages if unavailable) and displays a themed Update Available popup matching your active CRM theme
 - Added Copy Code and Open Raw buttons in the update popup alongside Tampermonkey's native @updateURL / @downloadURL auto-updater (bump @version before pushing so Tampermonkey installs updates automatically)
 - Added Check for Updates to the Tampermonkey menu, Tools dropdown, Command Palette (Alt+Shift+K), and Keyboard Shortcuts overlay
--This is a temporary script 
 
 v4.38 - Friendlier UI, Shortcuts Guide & Quick Actions
 - Added searchable Keyboard Shortcuts overlay (Alt+Shift+H, Tools -> Keyboard Shortcuts, Command Palette, or Tampermonkey menu) with clickable actions
@@ -13771,7 +13777,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.39';
+        return (parsed[0] && parsed[0].version) || 'v4.40';
     }
 
     function hashChangelogText(str) {
@@ -14167,11 +14173,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const GH_API_URL = 'https://api.github.com/repos/' + GH_REPO + '/commits?sha=main&path=' + encodeURIComponent(GH_FILE) + '&per_page=10';
     const GH_RAW_BASE = 'https://raw.githubusercontent.com/' + GH_REPO;
     const GH_RAW_MAIN_URL = GH_RAW_BASE + '/refs/heads/main/' + GH_FILE;
+    const GH_TM_INSTALL_BASE = 'https://www.tampermonkey.net/script_installation.php#url=';
     const GH_UPDATE_STORE_KEY = 'tm_wizz_gh_update_watch_v1';
     const GH_UPDATE_WRAPPER_ID = 'tm-update-check-wrapper';
-    const GH_UPDATE_POLL_MS = 120000;
+    const GH_UPDATE_POLL_MS = 60000;
+    const GH_SNOOZE_MS = 6 * 60 * 60 * 1000;
     const GH_RAW_FALLBACK_COOLDOWN_MS = 1800000;
-    const GH_UPDATE_AUTO_CLOSE_MS = 20000;
 
     let updateWrapper = null;
     let updateBox = null;
@@ -14180,11 +14187,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     let updateCheckSeq = 0;
     let updateStartupTimer = 0;
     let updatePollTimer = 0;
-    let updateAutoCloseTimer = 0;
     let updateDomReadyHandler = null;
     let updateLastFetchedSha = '';
     let updateLastFetchedCode = '';
-    let updateCurrentDismissSha = '';
+    let updateCurrentSha = '';
+    let updateCurrentActionable = false;
+
+    function isRealCommitSha(sha) {
+        return /^[0-9a-f]{40}$/i.test(String(sha || ''));
+    }
 
     function readUpdateStore() {
         try {
@@ -14232,6 +14243,26 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         return 0;
     }
 
+    function syncInstalledVersionState(saved) {
+        const localVer = getScriptVersionLabel();
+        if (saved.installedVer === localVer) return saved;
+        const next = {
+            ...saved,
+            installedVer: localVer,
+            snoozedUntil: 0,
+            snoozedSha: '',
+            ackedLogHash: '',
+        };
+        if (saved.cached && isRealCommitSha(saved.cached.sha)) {
+            const remoteVer = saved.cached.version || '';
+            if (!remoteVer || compareVersionStrings(remoteVer, localVer) <= 0) {
+                next.baselineSha = saved.cached.sha;
+            }
+        }
+        writeUpdateStore(next);
+        return next;
+    }
+
     function unescapeUpdateTemplate(raw) {
         return String(raw || '').replace(/\\(`|\$\{|\\)/g, '$1');
     }
@@ -14275,7 +14306,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
         return [{
             version: picked[0] ? picked[0].sha.slice(0, 7) : 'Commits',
-            title: picked.length === 1 ? 'Latest commit' : (picked.length + ' recent commits'),
+            title: picked.length === 1 ? 'Latest commit' : (picked.length + ' new commits'),
             items: items.length ? items : ['New update published on GitHub.'],
         }];
     }
@@ -14304,24 +14335,57 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
     const onUpdatePopupKeydown = (e) => {
         if (e && e.key === 'Escape' && updateActive) {
-            closeUpdatePopup(true);
+            closeUpdatePopup(updateCurrentActionable ? 'snooze' : 'none');
         }
     };
 
-    function closeUpdatePopup(markDismissed) {
-        if (updateAutoCloseTimer) {
-            clearTimeout(updateAutoCloseTimer);
-            updateAutoCloseTimer = 0;
-        }
-        if (markDismissed && updateCurrentDismissSha) {
-            const saved = readUpdateStore();
-            if (saved.dismissedSha !== updateCurrentDismissSha) {
-                writeUpdateStore({ ...saved, dismissedSha: updateCurrentDismissSha });
+    const onUpdateStorageSync = (e) => {
+        if (!updateActive || !e || e.key !== GH_UPDATE_STORE_KEY || !e.newValue) return;
+        try {
+            const parsed = JSON.parse(e.newValue);
+            if (!parsed || typeof parsed !== 'object') return;
+            if (parsed.snoozedUntil && Date.now() < parsed.snoozedUntil) {
+                closeUpdatePopup('none');
+                return;
             }
+            if (updateCurrentSha && parsed.baselineSha === updateCurrentSha && compareVersionStrings((parsed.cached && parsed.cached.version) || '', getScriptVersionLabel()) <= 0) {
+                closeUpdatePopup('none');
+            }
+        } catch (_) {}
+    };
+
+    function closeUpdatePopup(mode) {
+        const action = mode || 'none'; // 'none' | 'snooze' | 'ack'
+        if (action === 'snooze' && updateCurrentActionable) {
+            const saved = readUpdateStore();
+            writeUpdateStore({
+                ...saved,
+                installedVer: getScriptVersionLabel(),
+                snoozedUntil: Date.now() + GH_SNOOZE_MS,
+                snoozedSha: updateCurrentSha || '',
+            });
+        } else if (action === 'ack' && updateCurrentSha) {
+            const saved = readUpdateStore();
+            const isReal = isRealCommitSha(updateCurrentSha);
+            const next = {
+                ...saved,
+                installedVer: getScriptVersionLabel(),
+                snoozedUntil: isReal ? 0 : (Date.now() + GH_SNOOZE_MS),
+                snoozedSha: isReal ? '' : updateCurrentSha,
+            };
+            if (isReal) {
+                next.baselineSha = updateCurrentSha;
+                if (saved.cached && saved.cached.sha === updateCurrentSha && saved.cached.logHash) {
+                    next.ackedLogHash = saved.cached.logHash;
+                }
+            }
+            writeUpdateStore(next);
         }
-        updateCurrentDismissSha = '';
+        updateCurrentSha = '';
+        updateCurrentActionable = false;
         updateActive = false;
         window.removeEventListener('keydown', onUpdatePopupKeydown);
+        window.removeEventListener('storage', onUpdateStorageSync);
         if (updateBox) {
             themedBoxes.delete(updateBox);
             updateBox = null;
@@ -14348,21 +14412,23 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         return 16;
     }
 
-    function showUpdatePopup(info, options) {
-        const opts = options || {};
-        const status = info.status || 'current'; // 'update' | 'current' | 'ahead' | 'error'
+    function showUpdatePopup(info) {
+        const status = info.status || 'current'; // 'update' | 'commit' | 'current' | 'ahead' | 'error'
+        const isActionable = status === 'update' || status === 'commit';
         const localVer = getScriptVersionLabel();
         const remoteVer = info.version || '';
         const commit = info.commit || { sha: 'main', message: '', author: 'GitHub' };
-        const isCommitSha = /^[0-9a-f]{40}$/i.test(String(commit.sha || ''));
-        const rawUrl = isCommitSha ? (GH_RAW_BASE + '/' + commit.sha + '/' + GH_FILE) : GH_RAW_MAIN_URL;
-        const shouldAutoClose = opts.autoClose === true;
+        const realSha = isRealCommitSha(commit.sha);
+        const rawUrl = realSha ? (GH_RAW_BASE + '/' + commit.sha + '/' + GH_FILE) : GH_RAW_MAIN_URL;
+        const installUrl = GH_TM_INSTALL_BASE + encodeURIComponent(rawUrl);
         const releases = Array.isArray(info.releases) && info.releases.length ? info.releases : [];
         const latest = releases[0] || null;
         const older = releases.slice(1);
+        const authorName = String(commit.author || 'GitHub').trim() || 'GitHub';
 
         const titleMap = {
-            update: 'Update Available',
+            update: 'New Update Committed',
+            commit: 'New Commit Posted',
             current: 'Up to Date',
             ahead: 'Ahead of GitHub',
             error: 'Update Check Failed',
@@ -14371,9 +14437,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const mount = () => {
             const host = currentChangelogHost();
             if (!host) return;
-            closeUpdatePopup(false);
+            closeUpdatePopup('none');
             updateActive = true;
-            updateCurrentDismissSha = status === 'update' && commit.sha ? commit.sha : '';
+            updateCurrentSha = isActionable && commit.sha ? String(commit.sha) : '';
+            updateCurrentActionable = isActionable;
 
             const wrapper = makeFloatingWrapper(GH_UPDATE_WRAPPER_ID, {
                 left: '16px',
@@ -14388,7 +14455,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     display: flex;
                     flex-direction: column;
                     width: 100%;
-                    max-height: min(500px, calc(100dvh - 36px));
+                    max-height: min(520px, calc(100dvh - 36px));
                     font-size: 12.5px;
                     line-height: 1.45;
                     animation: up-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
@@ -14451,6 +14518,13 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     flex-direction: column;
                     gap: 10px;
                 }
+                .up-lead {
+                    margin: 0;
+                    font-size: 12px;
+                    color: var(--th-text, #f4f4f5);
+                    line-height: 1.45;
+                }
+                .up-lead strong { color: var(--th-accent-text, #f5c451); font-weight: 700; }
                 .up-note {
                     margin: 0;
                     font-size: 12px;
@@ -14459,14 +14533,19 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 }
                 .up-tip {
                     margin: 0;
-                    padding: 7px 10px;
+                    padding: 8px 10px;
                     border-radius: 7px;
                     border: 1px solid var(--th-line, rgba(255, 255, 255, 0.1));
                     background: var(--th-surface, rgba(255, 255, 255, 0.03));
                     font-size: 11.5px;
                     color: var(--th-muted, #a1a1aa);
-                    line-height: 1.42;
+                    line-height: 1.45;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 7px;
                 }
+                .up-tip[hidden] { display: none; }
+                .up-tip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
                 .cl-rel-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
                 .cl-release.is-latest .cl-rel-title { font-size: 12.5px; font-weight: 700; color: var(--th-text, #f4f4f5); }
                 .cl-rel-ver { font-size: 10.5px; font-weight: 700; color: var(--th-accent-text, #f5c451); white-space: nowrap; }
@@ -14513,7 +14592,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     align-items: center;
                     justify-content: center;
                     text-decoration: none;
-                    padding: 5px 10px;
+                    padding: 5px 11px;
                     min-height: 28px;
                     border-radius: 6px;
                     font-size: 11.5px;
@@ -14522,8 +14601,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     background: var(--th-btn-bg, rgba(255, 255, 255, 0.06));
                     color: var(--th-text, #f4f4f5);
                     white-space: nowrap;
+                    cursor: pointer;
                 }
                 .up-link:hover { background: var(--th-hover, rgba(255, 255, 255, 0.12)); }
+                .up-link.is-primary {
+                    background: var(--th-accent, #f5c451);
+                    border-color: var(--th-accent, #f5c451);
+                    color: var(--th-accent-fg, #141416);
+                }
+                .up-link.is-primary:hover { filter: brightness(1.06); }
             `;
             attachShadowCss(shadow, upCss);
 
@@ -14554,9 +14640,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             const xBtn = document.createElement('button');
             xBtn.type = 'button';
             xBtn.className = 'up-close';
-            xBtn.setAttribute('aria-label', 'Close update notice');
+            xBtn.setAttribute('aria-label', isActionable ? 'Snooze update for 6 hours' : 'Close update notice');
             xBtn.textContent = '\u00D7';
-            xBtn.addEventListener('click', () => closeUpdatePopup(true));
+            xBtn.addEventListener('click', () => closeUpdatePopup(isActionable ? 'snooze' : 'none'));
             head.appendChild(headLeft);
             head.appendChild(xBtn);
             box.appendChild(head);
@@ -14568,32 +14654,38 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 shaSpan.className = 'up-sha';
                 shaSpan.textContent = String(commit.sha || 'main').replace(/^main-/, '').slice(0, 7);
                 const subject = String(commit.message || '').split('\n')[0].trim();
-                const author = commit.author || 'GitHub';
                 meta.appendChild(shaSpan);
-                meta.appendChild(document.createTextNode(' \u00B7 ' + author + (subject ? ' \u00B7 ' + subject : '')));
+                meta.appendChild(document.createTextNode(' \u00B7 ' + authorName + (subject ? ' \u00B7 ' + subject : '')));
                 box.appendChild(meta);
             }
 
             const body = document.createElement('div');
             body.className = 'up-body';
-            let olderDetails = null;
+            let afterUpdateBox = null;
 
             if (status === 'error') {
                 const msg = document.createElement('p');
                 msg.className = 'up-note';
                 msg.textContent = info.message || 'Could not reach GitHub to check for updates. Try again in a moment.';
                 body.appendChild(msg);
-            } else if (status === 'update') {
+            } else if (isActionable) {
+                const lead = document.createElement('p');
+                lead.className = 'up-lead';
+                const strong = document.createElement('strong');
+                strong.textContent = authorName;
+                lead.appendChild(strong);
+                lead.appendChild(document.createTextNode(
+                    status === 'update'
+                        ? (' committed a new update (' + (remoteVer || 'latest') + ') to GitHub.')
+                        : ' committed a new change to GitHub.'
+                ));
+                body.appendChild(lead);
+
                 if (latest) {
                     body.appendChild(buildChangelogReleaseNode(latest, true));
-                } else {
-                    const p = document.createElement('p');
-                    p.className = 'up-note';
-                    p.textContent = 'A newer version of Wizz Ticket Helper is ready on GitHub.';
-                    body.appendChild(p);
                 }
                 if (older.length) {
-                    olderDetails = document.createElement('details');
+                    const olderDetails = document.createElement('details');
                     olderDetails.className = 'up-older';
                     const sum = document.createElement('summary');
                     sum.textContent = 'Previous updates (' + older.length + ')';
@@ -14606,52 +14698,24 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     olderDetails.appendChild(olderList);
                     body.appendChild(olderDetails);
                 }
-                const tip = document.createElement('p');
-                tip.className = 'up-tip';
-                tip.textContent = 'Tampermonkey updates automatically from GitHub. Click Tampermonkey \u2192 Check for userscript updates to grab it now, or copy/paste the raw code below.';
-                body.appendChild(tip);
-            } else if (status === 'ahead') {
-                const p = document.createElement('p');
-                p.className = 'up-note';
-                p.textContent = 'Your installed copy (' + localVer + ') is newer than GitHub (' + (remoteVer || 'unknown') + '). Push your updated file to ' + GH_REPO + ' when ready.';
-                body.appendChild(p);
-            } else {
-                const p = document.createElement('p');
-                p.className = 'up-note';
-                p.textContent = info.sameVerNotesChanged
-                    ? 'GitHub has updated notes at the same version (' + localVer + '). Bump @version before pushing so Tampermonkey auto-updates, or copy the raw code below.'
-                    : 'You are running the latest version (' + localVer + ') from ' + GH_REPO + '. Bump @version before pushing future edits so Tampermonkey auto-updates.';
-                body.appendChild(p);
-                if (info.sameVerNotesChanged && latest) {
-                    body.appendChild(buildChangelogReleaseNode(latest, true));
+
+                if (status === 'commit') {
+                    const sameNote = document.createElement('p');
+                    sameNote.className = 'up-note';
+                    sameNote.textContent = 'Version is still ' + localVer + ' \u2014 bump @version before pushing for Tampermonkey\u2019s automatic 6-hour update, or click Update Now.';
+                    body.appendChild(sameNote);
                 }
-            }
-            box.appendChild(body);
 
-            const foot = document.createElement('div');
-            foot.className = 'up-foot';
-            const hint = document.createElement('span');
-            hint.className = 'up-hint';
-            const defaultHint = shouldAutoClose
-                ? ('Auto-closes in ' + Math.round(GH_UPDATE_AUTO_CLOSE_MS / 1000) + 's')
-                : (status === 'update' ? 'Via @updateURL' : GH_REPO);
-            hint.textContent = defaultHint;
-
-            const actions = document.createElement('div');
-            actions.className = 'up-actions';
-
-            if (status === 'update' || info.sameVerNotesChanged) {
-                const openLink = document.createElement('a');
-                openLink.className = 'up-link';
-                openLink.href = rawUrl;
-                openLink.target = '_blank';
-                openLink.rel = 'noopener noreferrer';
-                openLink.textContent = 'Open Raw';
-                actions.appendChild(openLink);
+                afterUpdateBox = document.createElement('div');
+                afterUpdateBox.className = 'up-tip';
+                afterUpdateBox.hidden = true;
+                const tipText = document.createElement('span');
+                tipText.textContent = 'Click Update in the new Tampermonkey tab, then refresh this page. If it didn\u2019t open, click the Tampermonkey icon \u2192 Check for userscript updates, or copy the code below.';
+                const tipRow = document.createElement('div');
+                tipRow.className = 'up-tip-row';
 
                 const copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
-                copyBtn.className = 'primary';
                 copyBtn.textContent = 'Copy Code';
                 copyBtn.addEventListener('click', async () => {
                     const targetSha = commit.sha || '';
@@ -14665,7 +14729,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     }
                     copyBtn.disabled = true;
                     copyBtn.textContent = 'Fetching\u2026';
-                    const res = await gmFetchText(isCommitSha ? rawUrl : (GH_RAW_MAIN_URL + '?_=' + Date.now()));
+                    const res = await gmFetchText(realSha ? rawUrl : (GH_RAW_MAIN_URL + '?_=' + Date.now()));
                     const code = res && typeof res.responseText === 'string' ? res.responseText : '';
                     if (!copyBtn.isConnected) return;
                     copyBtn.disabled = false;
@@ -14682,13 +14746,71 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Copy Code'; }, 2000);
                     }
                 });
-                actions.appendChild(copyBtn);
 
-                const dismissBtn = document.createElement('button');
-                dismissBtn.type = 'button';
-                dismissBtn.textContent = 'Dismiss';
-                dismissBtn.addEventListener('click', () => closeUpdatePopup(true));
-                actions.appendChild(dismissBtn);
+                const openRaw = document.createElement('a');
+                openRaw.className = 'up-link';
+                openRaw.href = rawUrl;
+                openRaw.target = '_blank';
+                openRaw.rel = 'noopener noreferrer';
+                openRaw.textContent = 'Open Raw';
+
+                tipRow.appendChild(copyBtn);
+                tipRow.appendChild(openRaw);
+                afterUpdateBox.appendChild(tipText);
+                afterUpdateBox.appendChild(tipRow);
+                body.appendChild(afterUpdateBox);
+            } else if (status === 'ahead') {
+                const p = document.createElement('p');
+                p.className = 'up-note';
+                p.textContent = 'Your installed copy (' + localVer + ') is newer than GitHub (' + (remoteVer || 'unknown') + '). Push your updated file to ' + GH_REPO + ' when ready.';
+                body.appendChild(p);
+            } else {
+                const p = document.createElement('p');
+                p.className = 'up-note';
+                p.textContent = 'You are running the latest version (' + localVer + ') from ' + GH_REPO + '.';
+                body.appendChild(p);
+            }
+            box.appendChild(body);
+
+            const foot = document.createElement('div');
+            foot.className = 'up-foot';
+            const hint = document.createElement('span');
+            hint.className = 'up-hint';
+            hint.textContent = isActionable ? 'Not Now waits 6 hrs' : GH_REPO;
+
+            const actions = document.createElement('div');
+            actions.className = 'up-actions';
+
+            if (isActionable) {
+                let clickedUpdate = false;
+                const notNowBtn = document.createElement('button');
+                notNowBtn.type = 'button';
+                notNowBtn.textContent = 'Not Now';
+                notNowBtn.title = 'Wait 6 hours before notifying again';
+                notNowBtn.addEventListener('click', () => {
+                    if (clickedUpdate && status === 'commit') {
+                        closeUpdatePopup('ack');
+                    } else {
+                        closeUpdatePopup('snooze');
+                    }
+                });
+
+                const updateLink = document.createElement('a');
+                updateLink.className = 'up-link is-primary';
+                updateLink.href = installUrl;
+                updateLink.target = '_blank';
+                updateLink.rel = 'noopener noreferrer';
+                updateLink.textContent = 'Update Now';
+                updateLink.addEventListener('click', () => {
+                    clickedUpdate = true;
+                    if (afterUpdateBox) afterUpdateBox.hidden = false;
+                    hint.textContent = 'Refresh tab after updating';
+                    notNowBtn.textContent = status === 'commit' ? 'Mark Done' : 'Done';
+                    notNowBtn.title = status === 'commit' ? 'Mark this commit as seen' : 'Close (reminds again in 6 hours if not updated)';
+                });
+
+                actions.appendChild(notNowBtn);
+                actions.appendChild(updateLink);
             } else {
                 const openLink = document.createElement('a');
                 openLink.className = 'up-link';
@@ -14702,7 +14824,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 doneBtn.type = 'button';
                 doneBtn.className = 'primary';
                 doneBtn.textContent = 'Done';
-                doneBtn.addEventListener('click', () => closeUpdatePopup(false));
+                doneBtn.addEventListener('click', () => closeUpdatePopup('none'));
                 actions.appendChild(doneBtn);
             }
 
@@ -14711,59 +14833,60 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             box.appendChild(foot);
             shadow.appendChild(box);
 
-            const startTimer = () => {
-                if (!shouldAutoClose) return;
-                if (olderDetails && olderDetails.open) return;
-                if (updateAutoCloseTimer) clearTimeout(updateAutoCloseTimer);
-                updateAutoCloseTimer = setTimeout(() => closeUpdatePopup(false), GH_UPDATE_AUTO_CLOSE_MS);
-                hint.textContent = defaultHint;
-            };
-            const pauseTimer = () => {
-                if (updateAutoCloseTimer) {
-                    clearTimeout(updateAutoCloseTimer);
-                    updateAutoCloseTimer = 0;
-                }
-                if (shouldAutoClose) hint.textContent = 'Paused';
-            };
-            box.addEventListener('mouseenter', pauseTimer);
-            box.addEventListener('mouseleave', startTimer);
-            if (olderDetails) {
-                olderDetails.addEventListener('toggle', () => {
-                    if (olderDetails.open) pauseTimer();
-                });
-            }
-
             host.appendChild(wrapper);
             updateWrapper = wrapper;
             updateBox = box;
             themedBoxes.add(box);
             applyThemeToBox(box);
             window.addEventListener('keydown', onUpdatePopupKeydown);
-            startTimer();
+            window.addEventListener('storage', onUpdateStorageSync);
         };
 
         if (document.body || document.documentElement) mount();
     }
 
-    function evaluateAndNotifyUpdate(cached, saved, manual) {
+    function evaluateAndNotifyUpdate(cached, savedIn, manual) {
+        let saved = savedIn;
         const localVer = getScriptVersionLabel();
         const remoteVer = cached.version || '';
         const cmp = remoteVer ? compareVersionStrings(remoteVer, localVer) : 0;
         const localClean = String(UPDATE_LOG || '').replace(/\r\n/g, '\n').trim();
         const localLogHash = localClean ? (localClean.length + '::' + hashChangelogText(localClean)) : '';
-        const sameVerNotesChanged = Boolean(cmp === 0 && cached.logHash && localLogHash && cached.logHash !== localLogHash);
+        const logChanged = Boolean(cached.logHash && localLogHash && cached.logHash !== localLogHash && cached.logHash !== saved.ackedLogHash);
+        const realSha = isRealCommitSha(cached.sha);
 
-        if (cmp > 0) {
-            if (manual || saved.dismissedSha !== cached.sha) {
-                showUpdatePopup({ ...cached, status: 'update', sameVerNotesChanged: false }, { autoClose: !manual });
+        // Seed baseline commit on first run when already up to date or ahead
+        if (realSha && !saved.baselineSha && cmp <= 0) {
+            saved = { ...saved, baselineSha: cached.sha, installedVer: localVer };
+            writeUpdateStore(saved);
+        }
+
+        const isNewCommit = Boolean(realSha && saved.baselineSha && cached.sha !== saved.baselineSha);
+        const displayReleases = (logChanged && Array.isArray(cached.releases) && cached.releases.length)
+            ? cached.releases
+            : (cached.commitRelease ? [cached.commitRelease] : (Array.isArray(cached.releases) ? cached.releases : []));
+
+        const hasUpdate = cmp > 0 || (cmp === 0 && (isNewCommit || logChanged));
+        if (hasUpdate) {
+            if (!manual && saved.snoozedUntil && Date.now() < saved.snoozedUntil) {
+                return;
             }
+            if (!manual && updateActive && updateCurrentActionable && cached.sha && updateCurrentSha === String(cached.sha)) {
+                return;
+            }
+            showUpdatePopup({
+                ...cached,
+                releases: displayReleases,
+                status: cmp > 0 ? 'update' : 'commit',
+            });
             return;
         }
         if (manual) {
-            showUpdatePopup(
-                { ...cached, status: cmp < 0 ? 'ahead' : 'current', sameVerNotesChanged },
-                { autoClose: false }
-            );
+            showUpdatePopup({
+                ...cached,
+                releases: displayReleases,
+                status: cmp < 0 ? 'ahead' : 'current',
+            });
         }
     }
 
@@ -14778,14 +14901,20 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const seq = ++updateCheckSeq;
 
         try {
-            const saved = readUpdateStore();
             const now = Date.now();
+            const saved = syncInstalledVersionState(readUpdateStore());
+
+            // Respect the full 6-hour "Not Now" snooze on automatic checks
+            if (!manual && saved.snoozedUntil && now < saved.snoozedUntil) {
+                return;
+            }
+
             const rateLimited = Boolean(saved.rateLimitUntil && now < saved.rateLimitUntil);
 
             let apiRes = null;
             if (!rateLimited || manual) {
                 const headers = { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' };
-                if (!manual && saved.etag && saved.cached) {
+                if (!manual && saved.etag && saved.cached && saved.cached.commitRelease) {
                     headers['If-None-Match'] = saved.etag;
                 }
                 apiRes = await gmFetchText(GH_API_URL, headers);
@@ -14801,7 +14930,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 let arr = null;
                 try { arr = JSON.parse(apiRes.responseText || '[]'); } catch (_) { arr = null; }
                 if (!Array.isArray(arr) || !arr[0] || !arr[0].sha) {
-                    if (manual) showUpdatePopup({ status: 'error', message: 'GitHub returned an empty commit list for ' + GH_FILE + '.' }, { autoClose: false });
+                    if (manual) showUpdatePopup({ status: 'error', message: 'GitHub returned an empty commit list for ' + GH_FILE + '.' });
                     return;
                 }
                 const latest = {
@@ -14811,11 +14940,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 };
                 const etagMatch = String(apiRes.responseHeaders || '').match(/^etag:\s*(.+)$/im);
                 const etag = (etagMatch && etagMatch[1] ? etagMatch[1].trim() : '') || saved.etag || '';
+                const commitRelease = buildRemoteCommitFallback(arr, saved.baselineSha || saved.checkedSha || '')[0];
 
                 if (saved.checkedSha === latest.sha && saved.cached) {
-                    const updatedStore = { ...saved, etag, rateLimitUntil: 0 };
+                    const updatedCached = saved.cached.commitRelease
+                        ? saved.cached
+                        : { ...saved.cached, commitRelease };
+                    const updatedStore = { ...saved, etag, rateLimitUntil: 0, cached: updatedCached };
                     writeUpdateStore(updatedStore);
-                    evaluateAndNotifyUpdate(saved.cached, updatedStore, manual);
+                    evaluateAndNotifyUpdate(updatedCached, updatedStore, manual);
                     return;
                 }
 
@@ -14823,20 +14956,19 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 if (seq !== updateCheckSeq) return;
                 const rawCode = rawRes && typeof rawRes.responseText === 'string' ? rawRes.responseText : '';
                 if (!rawRes || rawRes.status < 200 || rawRes.status >= 300 || !rawCode.includes('==UserScript==')) {
-                    if (manual) showUpdatePopup({ status: 'error', message: 'Found a commit on GitHub, but could not fetch ' + GH_FILE + '.' }, { autoClose: false });
+                    if (manual) showUpdatePopup({ status: 'error', message: 'Found a commit on GitHub, but could not fetch ' + GH_FILE + '.' });
                     return;
                 }
 
                 updateLastFetchedSha = latest.sha;
                 updateLastFetchedCode = rawCode;
                 const extracted = extractRemoteScriptInfo(rawCode);
-                const hasLog = extracted.releases.length > 0;
                 const cached = {
                     sha: latest.sha,
                     version: extracted.version,
                     logHash: extracted.logHash,
-                    releases: hasLog ? extracted.releases : buildRemoteCommitFallback(arr, saved.checkedSha || ''),
-                    source: hasLog ? 'update_log' : 'commits',
+                    releases: extracted.releases,
+                    commitRelease,
                     commit: latest,
                 };
                 const nextStore = {
@@ -14873,7 +15005,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             const fbCode = fbRes && typeof fbRes.responseText === 'string' ? fbRes.responseText : '';
             if (!fbRes || fbRes.status < 200 || fbRes.status >= 300 || !fbCode.includes('==UserScript==')) {
                 writeUpdateStore({ ...saved, rateLimitUntil: nextRateLimitUntil, lastRawFallbackAt: now });
-                if (manual) showUpdatePopup({ status: 'error', message: 'Could not reach GitHub to fetch ' + GH_FILE + '. Check your connection and try again.' }, { autoClose: false });
+                if (manual) showUpdatePopup({ status: 'error', message: 'Could not reach GitHub to fetch ' + GH_FILE + '. Check your connection and try again.' });
                 return;
             }
 
@@ -14890,12 +15022,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 sha: fallbackSha,
                 version: ext.version,
                 logHash: ext.logHash,
-                releases: ext.releases.length ? ext.releases : [{
+                releases: ext.releases,
+                commitRelease: {
                     version: ext.version || 'Update',
                     title: 'Latest release on GitHub',
                     items: ['New version published to ' + GH_REPO + '.'],
-                }],
-                source: ext.releases.length ? 'update_log' : 'raw',
+                },
                 commit: {
                     sha: fallbackSha,
                     message: (ext.releases[0] && ext.releases[0].title) || 'Latest on main',
@@ -14914,7 +15046,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             evaluateAndNotifyUpdate(cached, nextStore, manual);
         } catch (err) {
             if (manual) {
-                showUpdatePopup({ status: 'error', message: String((err && err.message) || err) }, { autoClose: false });
+                showUpdatePopup({ status: 'error', message: String((err && err.message) || err) });
             }
         } finally {
             if (seq === updateCheckSeq) updateChecking = false;
@@ -14934,7 +15066,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             clearInterval(updatePollTimer);
             updatePollTimer = 0;
         }
-        closeUpdatePopup(false);
+        closeUpdatePopup('none');
     }
 
     function scheduleUpdateChecker() {
