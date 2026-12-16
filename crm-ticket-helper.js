@@ -33,10 +33,11 @@
     const UPDATE_LOG = `
 v4.39 - Built-In GitHub Update Checker (No CSP)
 - Moved GitHub update checking straight into the main script (no separate updater wrapper, no dynamic code execution, and no CSP blocks)
-- Checks HerobrinePE/ticket-tool- automatically on startup and every 2 minutes while the tab is visible using ETag caching, with a raw-file fallback if the GitHub API is rate-limited
+- Checks /ticket-tool- automatically on startup and every 2 minutes while the tab is visible using ETag caching, with a raw-file fallback if the GitHub API is rate-limited
 - Pulls release notes directly from UPDATE_LOG on each new commit (falling back to commit messages if unavailable) and displays a themed Update Available popup matching your active CRM theme
 - Added Copy Code and Open Raw buttons in the update popup alongside Tampermonkey's native @updateURL / @downloadURL auto-updater (bump @version before pushing so Tampermonkey installs updates automatically)
 - Added Check for Updates to the Tampermonkey menu, Tools dropdown, Command Palette (Alt+Shift+K), and Keyboard Shortcuts overlay
+-This is a temporary script 
 
 v4.38 - Friendlier UI, Shortcuts Guide & Quick Actions
 - Added searchable Keyboard Shortcuts overlay (Alt+Shift+H, Tools -> Keyboard Shortcuts, Command Palette, or Tampermonkey menu) with clickable actions
