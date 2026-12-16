@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.33
+// @version      4.34
 // @updateURL    https://gist.githubusercontent.com/HerobrinePE/16648ea2078c24fcf4ff8d561cb2652a/raw/git-crm-ticket.js
 // @downloadURL  https://gist.githubusercontent.com/HerobrinePE/16648ea2078c24fcf4ff8d561cb2652a/raw/git-crm-ticket.js
 // @description  Unified Wizz CRM suite combining Customer Ticket popout menu (auto-log, charge-form sync, drafts, disclaimers, Recent History, Chart.js report), right-edge Transfer Form (Alt+Shift+T) & Build Ticket (Alt+Shift+B) drawers, Autoscale & Photos, signature bridge, WizzMail, and full Technician Theme Generator (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, presets Alt+Shift+N, physics easter eggs).
