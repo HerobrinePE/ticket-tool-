@@ -4,7 +4,7 @@
 // @version      4.39
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
-// @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
+// @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
 // @author       You
 // @match        https://crm.thewizzcomputers.com/*
 // @run-at       document-start
@@ -19,6 +19,7 @@
 // @connect      127.0.0.1
 // @connect      gist.githubusercontent.com
 // @connect      raw.githubusercontent.com
+// @connect      api.github.com
 // ==/UserScript==
 
 (function () {
@@ -30,12 +31,13 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
-Deploying Test 4.39
-    
-BUG Fixes - 
-Fixed themes not loading 
-Fixed main loader to now detect and update scripts when a commit happens
-    
+v4.39 - Built-In GitHub Update Checker (No CSP)
+- Moved GitHub update checking straight into the main script (no separate updater wrapper, no dynamic code execution, and no CSP blocks)
+- Checks HerobrinePE/ticket-tool- automatically on startup and every 2 minutes while the tab is visible using ETag caching, with a raw-file fallback if the GitHub API is rate-limited
+- Pulls release notes directly from UPDATE_LOG on each new commit (falling back to commit messages if unavailable) and displays a themed Update Available popup matching your active CRM theme
+- Added Copy Code and Open Raw buttons in the update popup alongside Tampermonkey's native @updateURL / @downloadURL auto-updater (bump @version before pushing so Tampermonkey installs updates automatically)
+- Added Check for Updates to the Tampermonkey menu, Tools dropdown, Command Palette (Alt+Shift+K), and Keyboard Shortcuts overlay
+
 v4.38 - Friendlier UI, Shortcuts Guide & Quick Actions
 - Added searchable Keyboard Shortcuts overlay (Alt+Shift+H, Tools -> Keyboard Shortcuts, Command Palette, or Tampermonkey menu) with clickable actions
 - Upgraded Command Palette (Alt+Shift+K) to launch Ticket Helper actions directly (Transfer & Build drawers, Shortcuts, Copy Summary, History, Reset Positions)
@@ -1315,7 +1317,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (!node) return false;
         const ui = document.getElementById(UI_ID);
         if (ui && ui.contains(node)) return true;
-        return Boolean(node.closest && node.closest('[data-tm-physics], #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
+        return Boolean(node.closest && node.closest('[data-tm-physics], #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
     };
 
     const isQolAvatarNode = (el) => {
@@ -1625,7 +1627,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const popupExcludeSel = POPUP_SELECTORS.map((s) => `:not(${s}):not(${s} *)`).join('');
         const surfaceExcludeSel = [...STAFF_MENU_SELECTORS, ...PANEL_SELECTORS, '.topbar'].map((s) => `:not(${s})`).join('');
-        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
+        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-update-check-wrapper):not(#tm-update-check-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
         const gradSyncCss = gradActive ? [
             `html[data-wz-active="1"][data-wz-grad="1"] { background-image: var(--wz-grad-img, none) !important; background-size: 100% 100% !important; background-position: 0 0 !important; background-repeat: no-repeat !important; background-attachment: fixed !important; background-color: var(--wz-solid, #1c1c1c) !important; min-height: 100% !important; }`,
             `html[data-wz-active="1"][data-wz-grad="1"] > body { background-color: transparent !important; background-image: none !important; min-height: 100vh !important; }`,
@@ -3155,6 +3157,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             { title: 'Open Theme Editor', meta: 'Alt+Shift+E', run: () => openThemeEditorPopup() },
             { title: 'Open Keyboard Shortcuts Guide', meta: 'Alt+Shift+H', run: () => { if (typeof window.__WIZZ_SHOW_SHORTCUTS__ === 'function') window.__WIZZ_SHOW_SHORTCUTS__(); } },
             { title: "Open What's New Changelog", meta: 'Updates', run: () => { if (typeof window.__WIZZ_SHOW_CHANGELOG__ === 'function') window.__WIZZ_SHOW_CHANGELOG__(); } },
+            { title: 'Check for GitHub Updates', meta: 'GitHub', run: () => { if (typeof window.__WIZZ_CHECK_UPDATES__ === 'function') window.__WIZZ_CHECK_UPDATES__(); } },
             { title: 'Toggle Transfer Form Drawer', meta: 'Alt+Shift+T', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.toggleTransfer) window.__WIZZ_HELPER_ACTIONS__.toggleTransfer(); } },
             { title: 'Toggle Build Ticket Drawer', meta: 'Alt+Shift+B', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.toggleBuild) window.__WIZZ_HELPER_ACTIONS__.toggleBuild(); } },
             { title: 'Copy Ticket Summary', meta: 'Ticket Helper', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.copySummary) window.__WIZZ_HELPER_ACTIONS__.copySummary(); } },
@@ -13767,7 +13770,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.38';
+        return (parsed[0] && parsed[0].version) || 'v4.39';
     }
 
     function hashChangelogText(str) {
@@ -14157,6 +14160,805 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
 
+    // ================= Built-In GitHub Update Checker =================
+    const GH_REPO = 'HerobrinePE/ticket-tool-';
+    const GH_FILE = 'crm-ticket-helper.js';
+    const GH_API_URL = 'https://api.github.com/repos/' + GH_REPO + '/commits?sha=main&path=' + encodeURIComponent(GH_FILE) + '&per_page=10';
+    const GH_RAW_BASE = 'https://raw.githubusercontent.com/' + GH_REPO;
+    const GH_RAW_MAIN_URL = GH_RAW_BASE + '/refs/heads/main/' + GH_FILE;
+    const GH_UPDATE_STORE_KEY = 'tm_wizz_gh_update_watch_v1';
+    const GH_UPDATE_WRAPPER_ID = 'tm-update-check-wrapper';
+    const GH_UPDATE_POLL_MS = 120000;
+    const GH_RAW_FALLBACK_COOLDOWN_MS = 1800000;
+    const GH_UPDATE_AUTO_CLOSE_MS = 20000;
+
+    let updateWrapper = null;
+    let updateBox = null;
+    let updateActive = false;
+    let updateChecking = false;
+    let updateCheckSeq = 0;
+    let updateStartupTimer = 0;
+    let updatePollTimer = 0;
+    let updateAutoCloseTimer = 0;
+    let updateDomReadyHandler = null;
+    let updateLastFetchedSha = '';
+    let updateLastFetchedCode = '';
+    let updateCurrentDismissSha = '';
+
+    function readUpdateStore() {
+        try {
+            if (typeof GM_getValue === 'function') {
+                const v = GM_getValue(GH_UPDATE_STORE_KEY, null);
+                if (v && typeof v === 'object') return v;
+            }
+        } catch (_) {}
+        try {
+            const raw = localStorage.getItem(GH_UPDATE_STORE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') return parsed;
+            }
+        } catch (_) {}
+        return {};
+    }
+
+    function writeUpdateStore(next) {
+        try {
+            if (typeof GM_setValue === 'function') GM_setValue(GH_UPDATE_STORE_KEY, next);
+        } catch (_) {}
+        try { localStorage.setItem(GH_UPDATE_STORE_KEY, JSON.stringify(next)); } catch (_) {}
+    }
+
+    function compareVersionStrings(a, b) {
+        const toParts = (v) => String(v || '')
+            .trim()
+            .replace(/^v/i, '')
+            .split('-')[0]
+            .split('.')
+            .map((p) => {
+                const m = p.match(/^\d+/);
+                return m ? parseInt(m[0], 10) : 0;
+            });
+        const pa = toParts(a);
+        const pb = toParts(b);
+        const len = Math.max(pa.length, pb.length);
+        for (let i = 0; i < len; i++) {
+            const da = pa[i] || 0;
+            const db = pb[i] || 0;
+            if (da > db) return 1;
+            if (da < db) return -1;
+        }
+        return 0;
+    }
+
+    function unescapeUpdateTemplate(raw) {
+        return String(raw || '').replace(/\\(`|\$\{|\\)/g, '$1');
+    }
+
+    function extractRemoteScriptInfo(src) {
+        const text = String(src || '');
+        const verMatch = text.match(/^\/\/\s*@version\s+(\S+)/m);
+        const versionRaw = verMatch ? verMatch[1].trim() : '';
+        const version = versionRaw
+            ? (versionRaw.toLowerCase().startsWith('v') ? versionRaw : 'v' + versionRaw)
+            : '';
+        const logMatch = text.match(/const\s+UPDATE_LOG\s*=\s*`((?:\\.|[^`\\])*)`\s*;/);
+        const rawLog = logMatch ? unescapeUpdateTemplate(logMatch[1]) : '';
+        const cleanLog = rawLog.replace(/\r\n/g, '\n').trim();
+        const logHash = cleanLog ? (cleanLog.length + '::' + hashChangelogText(cleanLog)) : '';
+        const releases = rawLog ? parseChangelog(rawLog) : [];
+        return { version, versionRaw, rawLog, logHash, releases };
+    }
+
+    function buildRemoteCommitFallback(commits, stopSha) {
+        const picked = [];
+        const list = Array.isArray(commits) ? commits : [];
+        for (const c of list) {
+            if (stopSha && c && c.sha === stopSha && picked.length > 0) break;
+            if (c && c.sha) picked.push(c);
+            if (picked.length >= 6) break;
+        }
+        const items = [];
+        for (const c of picked) {
+            const lines = String((c.commit && c.commit.message) || 'New commit')
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .filter(Boolean);
+            const subject = lines[0] || 'New commit';
+            const author = (c.commit && c.commit.author && c.commit.author.name) || 'GitHub';
+            items.push(c.sha.slice(0, 7) + ' \u2014 ' + subject + ' (' + author + ')');
+            for (const extra of lines.slice(1)) {
+                const cleaned = extra.replace(/^[-*\u2022]+\s*/, '').trim();
+                if (cleaned) items.push(cleaned);
+            }
+        }
+        return [{
+            version: picked[0] ? picked[0].sha.slice(0, 7) : 'Commits',
+            title: picked.length === 1 ? 'Latest commit' : (picked.length + ' recent commits'),
+            items: items.length ? items : ['New update published on GitHub.'],
+        }];
+    }
+
+    function gmFetchText(url, headers) {
+        return new Promise((resolve) => {
+            if (typeof GM_xmlhttpRequest !== 'function') {
+                resolve(null);
+                return;
+            }
+            try {
+                GM_xmlhttpRequest({
+                    method: 'GET',
+                    url,
+                    timeout: 20000,
+                    headers: headers || { 'Cache-Control': 'no-cache' },
+                    onload: (res) => resolve(res),
+                    onerror: () => resolve(null),
+                    ontimeout: () => resolve(null),
+                });
+            } catch (_) {
+                resolve(null);
+            }
+        });
+    }
+
+    const onUpdatePopupKeydown = (e) => {
+        if (e && e.key === 'Escape' && updateActive) {
+            closeUpdatePopup(true);
+        }
+    };
+
+    function closeUpdatePopup(markDismissed) {
+        if (updateAutoCloseTimer) {
+            clearTimeout(updateAutoCloseTimer);
+            updateAutoCloseTimer = 0;
+        }
+        if (markDismissed && updateCurrentDismissSha) {
+            const saved = readUpdateStore();
+            if (saved.dismissedSha !== updateCurrentDismissSha) {
+                writeUpdateStore({ ...saved, dismissedSha: updateCurrentDismissSha });
+            }
+        }
+        updateCurrentDismissSha = '';
+        updateActive = false;
+        window.removeEventListener('keydown', onUpdatePopupKeydown);
+        if (updateBox) {
+            themedBoxes.delete(updateBox);
+            updateBox = null;
+        }
+        if (updateWrapper) {
+            try { updateWrapper.remove(); } catch (_) {}
+            updateWrapper = null;
+        }
+        document.querySelectorAll('#' + GH_UPDATE_WRAPPER_ID).forEach((el) => {
+            try { el.remove(); } catch (_) {}
+        });
+    }
+
+    function getUpdatePopupBottomPx() {
+        try {
+            const cl = document.getElementById(CHANGELOG_WRAPPER_ID);
+            if (cl) {
+                const r = cl.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0 && r.left < 460) {
+                    return Math.round(r.height + 28);
+                }
+            }
+        } catch (_) {}
+        return 16;
+    }
+
+    function showUpdatePopup(info, options) {
+        const opts = options || {};
+        const status = info.status || 'current'; // 'update' | 'current' | 'ahead' | 'error'
+        const localVer = getScriptVersionLabel();
+        const remoteVer = info.version || '';
+        const commit = info.commit || { sha: 'main', message: '', author: 'GitHub' };
+        const isCommitSha = /^[0-9a-f]{40}$/i.test(String(commit.sha || ''));
+        const rawUrl = isCommitSha ? (GH_RAW_BASE + '/' + commit.sha + '/' + GH_FILE) : GH_RAW_MAIN_URL;
+        const shouldAutoClose = opts.autoClose === true;
+        const releases = Array.isArray(info.releases) && info.releases.length ? info.releases : [];
+        const latest = releases[0] || null;
+        const older = releases.slice(1);
+
+        const titleMap = {
+            update: 'Update Available',
+            current: 'Up to Date',
+            ahead: 'Ahead of GitHub',
+            error: 'Update Check Failed',
+        };
+
+        const mount = () => {
+            const host = currentChangelogHost();
+            if (!host) return;
+            closeUpdatePopup(false);
+            updateActive = true;
+            updateCurrentDismissSha = status === 'update' && commit.sha ? commit.sha : '';
+
+            const wrapper = makeFloatingWrapper(GH_UPDATE_WRAPPER_ID, {
+                left: '16px',
+                bottom: getUpdatePopupBottomPx() + 'px',
+                top: 'auto',
+                right: 'auto',
+                width: 'min(404px, calc(100vw - 32px))',
+            });
+            const shadow = wrapper.attachShadow({ mode: 'open' });
+            const upCss = BASE_CSS + `
+                .box.up-card {
+                    display: flex;
+                    flex-direction: column;
+                    width: 100%;
+                    max-height: min(500px, calc(100dvh - 36px));
+                    font-size: 12.5px;
+                    line-height: 1.45;
+                    animation: up-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+                }
+                .box.up-card.is-error { border-color: rgba(248, 113, 113, 0.65); }
+                @keyframes up-in {
+                    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+                    to { opacity: 1; transform: translateY(0) scale(1); }
+                }
+                .up-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding: 11px 14px 10px;
+                    border-bottom: 1px solid var(--th-line, rgba(255, 255, 255, 0.1));
+                    background: var(--th-surface, transparent);
+                }
+                .up-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+                .up-title { font-size: 13.5px; font-weight: 700; color: var(--th-accent-text, #f5c451); }
+                .box.up-card.is-error .up-title { color: #fca5a5; }
+                .up-ver {
+                    font-size: 11px;
+                    font-weight: 600;
+                    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                    color: var(--th-muted, #a1a1aa);
+                    white-space: nowrap;
+                }
+                .up-close {
+                    border: none;
+                    background: transparent;
+                    color: var(--th-muted, #a1a1aa);
+                    font-size: 18px;
+                    line-height: 1;
+                    padding: 2px 6px;
+                    min-height: 24px;
+                    border-radius: 6px;
+                    cursor: pointer;
+                }
+                .up-close:hover { background: var(--th-hover, rgba(255, 255, 255, 0.08)); color: var(--th-text, #fff); }
+                .up-meta {
+                    padding: 7px 14px;
+                    font-size: 11.5px;
+                    color: var(--th-muted, #a1a1aa);
+                    border-bottom: 1px solid var(--th-line, rgba(255, 255, 255, 0.08));
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .up-sha {
+                    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                    color: var(--th-accent-text, #f5c451);
+                    font-weight: 600;
+                }
+                .up-body {
+                    padding: 11px 14px;
+                    overflow-y: auto;
+                    overscroll-behavior: contain;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+                .up-note {
+                    margin: 0;
+                    font-size: 12px;
+                    color: var(--th-muted, #d4d4d8);
+                    line-height: 1.45;
+                }
+                .up-tip {
+                    margin: 0;
+                    padding: 7px 10px;
+                    border-radius: 7px;
+                    border: 1px solid var(--th-line, rgba(255, 255, 255, 0.1));
+                    background: var(--th-surface, rgba(255, 255, 255, 0.03));
+                    font-size: 11.5px;
+                    color: var(--th-muted, #a1a1aa);
+                    line-height: 1.42;
+                }
+                .cl-rel-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+                .cl-release.is-latest .cl-rel-title { font-size: 12.5px; font-weight: 700; color: var(--th-text, #f4f4f5); }
+                .cl-rel-ver { font-size: 10.5px; font-weight: 700; color: var(--th-accent-text, #f5c451); white-space: nowrap; }
+                .cl-rel-title { font-size: 12px; font-weight: 600; color: var(--th-muted, #d4d4d8); }
+                .cl-list { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 4px; color: var(--th-text, #e4e4e7); font-size: 12px; }
+                .cl-list li { word-break: break-word; }
+                .cl-list li::marker { color: var(--th-accent, #f5c451); }
+                .up-older { border-top: 1px solid var(--th-line, rgba(255, 255, 255, 0.1)); padding-top: 8px; }
+                .up-older summary {
+                    cursor: pointer;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    color: var(--th-muted, #a1a1aa);
+                    user-select: none;
+                    list-style: none;
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .up-older summary::-webkit-details-marker { display: none; }
+                .up-older summary::before {
+                    content: "\\25B8";
+                    font-size: 10px;
+                    color: var(--th-accent-text, #f5c451);
+                    transition: transform 0.14s ease;
+                }
+                .up-older[open] summary::before { transform: rotate(90deg); }
+                .up-older-list { margin-top: 9px; display: flex; flex-direction: column; gap: 10px; padding-left: 4px; }
+                .up-older-list .cl-list { color: var(--th-muted, #d4d4d8); font-size: 11.5px; }
+                .up-foot {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    padding: 9px 14px;
+                    border-top: 1px solid var(--th-line, rgba(255, 255, 255, 0.1));
+                    background: var(--th-surface, transparent);
+                    flex-wrap: wrap;
+                }
+                .up-hint { font-size: 11px; color: var(--th-muted, #a1a1aa); }
+                .up-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+                .up-link {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    text-decoration: none;
+                    padding: 5px 10px;
+                    min-height: 28px;
+                    border-radius: 6px;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    border: 1px solid var(--th-border, rgba(255, 255, 255, 0.16));
+                    background: var(--th-btn-bg, rgba(255, 255, 255, 0.06));
+                    color: var(--th-text, #f4f4f5);
+                    white-space: nowrap;
+                }
+                .up-link:hover { background: var(--th-hover, rgba(255, 255, 255, 0.12)); }
+            `;
+            attachShadowCss(shadow, upCss);
+
+            const box = document.createElement('div');
+            box.className = status === 'error' ? 'box up-card is-error' : 'box up-card';
+            box.setAttribute('role', status === 'error' ? 'alert' : 'dialog');
+            box.setAttribute('aria-label', titleMap[status] || 'Update');
+
+            const head = document.createElement('div');
+            head.className = 'up-head';
+            const headLeft = document.createElement('div');
+            headLeft.className = 'up-head-left';
+            const titleEl = document.createElement('span');
+            titleEl.className = 'up-title';
+            titleEl.textContent = titleMap[status] || 'Update';
+            headLeft.appendChild(titleEl);
+            const verText = status === 'update' && remoteVer
+                ? (localVer + ' \u2192 ' + remoteVer)
+                : (status === 'ahead' && remoteVer
+                    ? (localVer + ' (GitHub ' + remoteVer + ')')
+                    : (remoteVer || localVer));
+            if (status !== 'error' && verText) {
+                const verEl = document.createElement('span');
+                verEl.className = 'up-ver';
+                verEl.textContent = verText;
+                headLeft.appendChild(verEl);
+            }
+            const xBtn = document.createElement('button');
+            xBtn.type = 'button';
+            xBtn.className = 'up-close';
+            xBtn.setAttribute('aria-label', 'Close update notice');
+            xBtn.textContent = '\u00D7';
+            xBtn.addEventListener('click', () => closeUpdatePopup(true));
+            head.appendChild(headLeft);
+            head.appendChild(xBtn);
+            box.appendChild(head);
+
+            if (status !== 'error') {
+                const meta = document.createElement('div');
+                meta.className = 'up-meta';
+                const shaSpan = document.createElement('span');
+                shaSpan.className = 'up-sha';
+                shaSpan.textContent = String(commit.sha || 'main').replace(/^main-/, '').slice(0, 7);
+                const subject = String(commit.message || '').split('\n')[0].trim();
+                const author = commit.author || 'GitHub';
+                meta.appendChild(shaSpan);
+                meta.appendChild(document.createTextNode(' \u00B7 ' + author + (subject ? ' \u00B7 ' + subject : '')));
+                box.appendChild(meta);
+            }
+
+            const body = document.createElement('div');
+            body.className = 'up-body';
+            let olderDetails = null;
+
+            if (status === 'error') {
+                const msg = document.createElement('p');
+                msg.className = 'up-note';
+                msg.textContent = info.message || 'Could not reach GitHub to check for updates. Try again in a moment.';
+                body.appendChild(msg);
+            } else if (status === 'update') {
+                if (latest) {
+                    body.appendChild(buildChangelogReleaseNode(latest, true));
+                } else {
+                    const p = document.createElement('p');
+                    p.className = 'up-note';
+                    p.textContent = 'A newer version of Wizz Ticket Helper is ready on GitHub.';
+                    body.appendChild(p);
+                }
+                if (older.length) {
+                    olderDetails = document.createElement('details');
+                    olderDetails.className = 'up-older';
+                    const sum = document.createElement('summary');
+                    sum.textContent = 'Previous updates (' + older.length + ')';
+                    olderDetails.appendChild(sum);
+                    const olderList = document.createElement('div');
+                    olderList.className = 'up-older-list';
+                    for (const entry of older) {
+                        olderList.appendChild(buildChangelogReleaseNode(entry, false));
+                    }
+                    olderDetails.appendChild(olderList);
+                    body.appendChild(olderDetails);
+                }
+                const tip = document.createElement('p');
+                tip.className = 'up-tip';
+                tip.textContent = 'Tampermonkey updates automatically from GitHub. Click Tampermonkey \u2192 Check for userscript updates to grab it now, or copy/paste the raw code below.';
+                body.appendChild(tip);
+            } else if (status === 'ahead') {
+                const p = document.createElement('p');
+                p.className = 'up-note';
+                p.textContent = 'Your installed copy (' + localVer + ') is newer than GitHub (' + (remoteVer || 'unknown') + '). Push your updated file to ' + GH_REPO + ' when ready.';
+                body.appendChild(p);
+            } else {
+                const p = document.createElement('p');
+                p.className = 'up-note';
+                p.textContent = info.sameVerNotesChanged
+                    ? 'GitHub has updated notes at the same version (' + localVer + '). Bump @version before pushing so Tampermonkey auto-updates, or copy the raw code below.'
+                    : 'You are running the latest version (' + localVer + ') from ' + GH_REPO + '. Bump @version before pushing future edits so Tampermonkey auto-updates.';
+                body.appendChild(p);
+                if (info.sameVerNotesChanged && latest) {
+                    body.appendChild(buildChangelogReleaseNode(latest, true));
+                }
+            }
+            box.appendChild(body);
+
+            const foot = document.createElement('div');
+            foot.className = 'up-foot';
+            const hint = document.createElement('span');
+            hint.className = 'up-hint';
+            const defaultHint = shouldAutoClose
+                ? ('Auto-closes in ' + Math.round(GH_UPDATE_AUTO_CLOSE_MS / 1000) + 's')
+                : (status === 'update' ? 'Via @updateURL' : GH_REPO);
+            hint.textContent = defaultHint;
+
+            const actions = document.createElement('div');
+            actions.className = 'up-actions';
+
+            if (status === 'update' || info.sameVerNotesChanged) {
+                const openLink = document.createElement('a');
+                openLink.className = 'up-link';
+                openLink.href = rawUrl;
+                openLink.target = '_blank';
+                openLink.rel = 'noopener noreferrer';
+                openLink.textContent = 'Open Raw';
+                actions.appendChild(openLink);
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'primary';
+                copyBtn.textContent = 'Copy Code';
+                copyBtn.addEventListener('click', async () => {
+                    const targetSha = commit.sha || '';
+                    if (targetSha && updateLastFetchedSha === targetSha && updateLastFetchedCode) {
+                        const ok = await copyPlainText(updateLastFetchedCode);
+                        if (copyBtn.isConnected) {
+                            copyBtn.textContent = ok ? 'Copied!' : 'Use Open Raw';
+                            setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Copy Code'; }, 2000);
+                        }
+                        return;
+                    }
+                    copyBtn.disabled = true;
+                    copyBtn.textContent = 'Fetching\u2026';
+                    const res = await gmFetchText(isCommitSha ? rawUrl : (GH_RAW_MAIN_URL + '?_=' + Date.now()));
+                    const code = res && typeof res.responseText === 'string' ? res.responseText : '';
+                    if (!copyBtn.isConnected) return;
+                    copyBtn.disabled = false;
+                    if (!res || res.status < 200 || res.status >= 300 || !code.includes('==UserScript==')) {
+                        copyBtn.textContent = 'Use Open Raw';
+                        return;
+                    }
+                    updateLastFetchedSha = targetSha;
+                    updateLastFetchedCode = code;
+                    const ok = await copyPlainText(code);
+                    if (!copyBtn.isConnected) return;
+                    copyBtn.textContent = ok ? 'Copied!' : 'Click to Copy';
+                    if (ok) {
+                        setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Copy Code'; }, 2000);
+                    }
+                });
+                actions.appendChild(copyBtn);
+
+                const dismissBtn = document.createElement('button');
+                dismissBtn.type = 'button';
+                dismissBtn.textContent = 'Dismiss';
+                dismissBtn.addEventListener('click', () => closeUpdatePopup(true));
+                actions.appendChild(dismissBtn);
+            } else {
+                const openLink = document.createElement('a');
+                openLink.className = 'up-link';
+                openLink.href = GH_RAW_MAIN_URL;
+                openLink.target = '_blank';
+                openLink.rel = 'noopener noreferrer';
+                openLink.textContent = 'Open Raw';
+                actions.appendChild(openLink);
+
+                const doneBtn = document.createElement('button');
+                doneBtn.type = 'button';
+                doneBtn.className = 'primary';
+                doneBtn.textContent = 'Done';
+                doneBtn.addEventListener('click', () => closeUpdatePopup(false));
+                actions.appendChild(doneBtn);
+            }
+
+            foot.appendChild(hint);
+            foot.appendChild(actions);
+            box.appendChild(foot);
+            shadow.appendChild(box);
+
+            const startTimer = () => {
+                if (!shouldAutoClose) return;
+                if (olderDetails && olderDetails.open) return;
+                if (updateAutoCloseTimer) clearTimeout(updateAutoCloseTimer);
+                updateAutoCloseTimer = setTimeout(() => closeUpdatePopup(false), GH_UPDATE_AUTO_CLOSE_MS);
+                hint.textContent = defaultHint;
+            };
+            const pauseTimer = () => {
+                if (updateAutoCloseTimer) {
+                    clearTimeout(updateAutoCloseTimer);
+                    updateAutoCloseTimer = 0;
+                }
+                if (shouldAutoClose) hint.textContent = 'Paused';
+            };
+            box.addEventListener('mouseenter', pauseTimer);
+            box.addEventListener('mouseleave', startTimer);
+            if (olderDetails) {
+                olderDetails.addEventListener('toggle', () => {
+                    if (olderDetails.open) pauseTimer();
+                });
+            }
+
+            host.appendChild(wrapper);
+            updateWrapper = wrapper;
+            updateBox = box;
+            themedBoxes.add(box);
+            applyThemeToBox(box);
+            window.addEventListener('keydown', onUpdatePopupKeydown);
+            startTimer();
+        };
+
+        if (document.body || document.documentElement) mount();
+    }
+
+    function evaluateAndNotifyUpdate(cached, saved, manual) {
+        const localVer = getScriptVersionLabel();
+        const remoteVer = cached.version || '';
+        const cmp = remoteVer ? compareVersionStrings(remoteVer, localVer) : 0;
+        const localClean = String(UPDATE_LOG || '').replace(/\r\n/g, '\n').trim();
+        const localLogHash = localClean ? (localClean.length + '::' + hashChangelogText(localClean)) : '';
+        const sameVerNotesChanged = Boolean(cmp === 0 && cached.logHash && localLogHash && cached.logHash !== localLogHash);
+
+        if (cmp > 0) {
+            if (manual || saved.dismissedSha !== cached.sha) {
+                showUpdatePopup({ ...cached, status: 'update', sameVerNotesChanged: false }, { autoClose: !manual });
+            }
+            return;
+        }
+        if (manual) {
+            showUpdatePopup(
+                { ...cached, status: cmp < 0 ? 'ahead' : 'current', sameVerNotesChanged },
+                { autoClose: false }
+            );
+        }
+    }
+
+    async function checkForGithubUpdates(options) {
+        const opts = options || {};
+        const manual = Boolean(opts.manual);
+        const initial = Boolean(opts.initial);
+        if (typeof GM_xmlhttpRequest !== 'function') return;
+        if (!manual && !initial && document.visibilityState === 'hidden') return;
+        if (updateChecking && !manual) return;
+        updateChecking = true;
+        const seq = ++updateCheckSeq;
+
+        try {
+            const saved = readUpdateStore();
+            const now = Date.now();
+            const rateLimited = Boolean(saved.rateLimitUntil && now < saved.rateLimitUntil);
+
+            let apiRes = null;
+            if (!rateLimited || manual) {
+                const headers = { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' };
+                if (!manual && saved.etag && saved.cached) {
+                    headers['If-None-Match'] = saved.etag;
+                }
+                apiRes = await gmFetchText(GH_API_URL, headers);
+                if (seq !== updateCheckSeq) return;
+            }
+
+            if (apiRes && apiRes.status === 304 && saved.cached) {
+                evaluateAndNotifyUpdate(saved.cached, saved, manual);
+                return;
+            }
+
+            if (apiRes && apiRes.status >= 200 && apiRes.status < 300) {
+                let arr = null;
+                try { arr = JSON.parse(apiRes.responseText || '[]'); } catch (_) { arr = null; }
+                if (!Array.isArray(arr) || !arr[0] || !arr[0].sha) {
+                    if (manual) showUpdatePopup({ status: 'error', message: 'GitHub returned an empty commit list for ' + GH_FILE + '.' }, { autoClose: false });
+                    return;
+                }
+                const latest = {
+                    sha: arr[0].sha,
+                    message: (arr[0].commit && arr[0].commit.message) || '',
+                    author: (arr[0].commit && arr[0].commit.author && arr[0].commit.author.name) || 'GitHub',
+                };
+                const etagMatch = String(apiRes.responseHeaders || '').match(/^etag:\s*(.+)$/im);
+                const etag = (etagMatch && etagMatch[1] ? etagMatch[1].trim() : '') || saved.etag || '';
+
+                if (saved.checkedSha === latest.sha && saved.cached) {
+                    const updatedStore = { ...saved, etag, rateLimitUntil: 0 };
+                    writeUpdateStore(updatedStore);
+                    evaluateAndNotifyUpdate(saved.cached, updatedStore, manual);
+                    return;
+                }
+
+                const rawRes = await gmFetchText(GH_RAW_BASE + '/' + latest.sha + '/' + GH_FILE);
+                if (seq !== updateCheckSeq) return;
+                const rawCode = rawRes && typeof rawRes.responseText === 'string' ? rawRes.responseText : '';
+                if (!rawRes || rawRes.status < 200 || rawRes.status >= 300 || !rawCode.includes('==UserScript==')) {
+                    if (manual) showUpdatePopup({ status: 'error', message: 'Found a commit on GitHub, but could not fetch ' + GH_FILE + '.' }, { autoClose: false });
+                    return;
+                }
+
+                updateLastFetchedSha = latest.sha;
+                updateLastFetchedCode = rawCode;
+                const extracted = extractRemoteScriptInfo(rawCode);
+                const hasLog = extracted.releases.length > 0;
+                const cached = {
+                    sha: latest.sha,
+                    version: extracted.version,
+                    logHash: extracted.logHash,
+                    releases: hasLog ? extracted.releases : buildRemoteCommitFallback(arr, saved.checkedSha || ''),
+                    source: hasLog ? 'update_log' : 'commits',
+                    commit: latest,
+                };
+                const nextStore = {
+                    ...saved,
+                    etag,
+                    checkedSha: latest.sha,
+                    rateLimitUntil: 0,
+                    cached,
+                };
+                writeUpdateStore(nextStore);
+                evaluateAndNotifyUpdate(cached, nextStore, manual);
+                return;
+            }
+
+            // Record rate-limit reset window if GitHub API returned 403
+            let nextRateLimitUntil = saved.rateLimitUntil || 0;
+            if (apiRes && apiRes.status === 403) {
+                const resetMatch = String(apiRes.responseHeaders || '').match(/^x-ratelimit-reset:\s*(\d+)/im);
+                const resetSec = resetMatch ? parseInt(resetMatch[1], 10) : 0;
+                nextRateLimitUntil = resetSec > 0 ? Math.max(now + 60000, resetSec * 1000) : (now + GH_RAW_FALLBACK_COOLDOWN_MS);
+            }
+
+            // Fallback directly to raw main branch on manual check or periodically on initial load
+            const canFallback = manual || (initial && (!saved.lastRawFallbackAt || (now - saved.lastRawFallbackAt) >= GH_RAW_FALLBACK_COOLDOWN_MS));
+            if (!canFallback) {
+                if (nextRateLimitUntil !== (saved.rateLimitUntil || 0)) {
+                    writeUpdateStore({ ...saved, rateLimitUntil: nextRateLimitUntil });
+                }
+                return;
+            }
+
+            const fbRes = await gmFetchText(GH_RAW_MAIN_URL + '?_=' + now);
+            if (seq !== updateCheckSeq) return;
+            const fbCode = fbRes && typeof fbRes.responseText === 'string' ? fbRes.responseText : '';
+            if (!fbRes || fbRes.status < 200 || fbRes.status >= 300 || !fbCode.includes('==UserScript==')) {
+                writeUpdateStore({ ...saved, rateLimitUntil: nextRateLimitUntil, lastRawFallbackAt: now });
+                if (manual) showUpdatePopup({ status: 'error', message: 'Could not reach GitHub to fetch ' + GH_FILE + '. Check your connection and try again.' }, { autoClose: false });
+                return;
+            }
+
+            const ext = extractRemoteScriptInfo(fbCode);
+            const fallbackSha = 'main-' + (ext.versionRaw || '0') + '-' + hashChangelogText(fbCode);
+            const preserveCached = Boolean(
+                saved.cached &&
+                saved.cached.version &&
+                ext.version &&
+                saved.cached.version === ext.version &&
+                saved.cached.logHash === ext.logHash
+            );
+            const cached = preserveCached ? saved.cached : {
+                sha: fallbackSha,
+                version: ext.version,
+                logHash: ext.logHash,
+                releases: ext.releases.length ? ext.releases : [{
+                    version: ext.version || 'Update',
+                    title: 'Latest release on GitHub',
+                    items: ['New version published to ' + GH_REPO + '.'],
+                }],
+                source: ext.releases.length ? 'update_log' : 'raw',
+                commit: {
+                    sha: fallbackSha,
+                    message: (ext.releases[0] && ext.releases[0].title) || 'Latest on main',
+                    author: 'GitHub',
+                },
+            };
+            updateLastFetchedSha = cached.sha;
+            updateLastFetchedCode = fbCode;
+            const nextStore = {
+                ...saved,
+                rateLimitUntil: nextRateLimitUntil,
+                lastRawFallbackAt: now,
+                cached,
+            };
+            writeUpdateStore(nextStore);
+            evaluateAndNotifyUpdate(cached, nextStore, manual);
+        } catch (err) {
+            if (manual) {
+                showUpdatePopup({ status: 'error', message: String((err && err.message) || err) }, { autoClose: false });
+            }
+        } finally {
+            if (seq === updateCheckSeq) updateChecking = false;
+        }
+    }
+
+    function stopUpdateChecker() {
+        if (updateDomReadyHandler) {
+            document.removeEventListener('DOMContentLoaded', updateDomReadyHandler);
+            updateDomReadyHandler = null;
+        }
+        if (updateStartupTimer) {
+            clearTimeout(updateStartupTimer);
+            updateStartupTimer = 0;
+        }
+        if (updatePollTimer) {
+            clearInterval(updatePollTimer);
+            updatePollTimer = 0;
+        }
+        closeUpdatePopup(false);
+    }
+
+    function scheduleUpdateChecker() {
+        stopUpdateChecker();
+        const start = () => {
+            updateStartupTimer = setTimeout(() => {
+                updateStartupTimer = 0;
+                checkForGithubUpdates({ initial: true });
+            }, 1200);
+            updatePollTimer = setInterval(() => {
+                checkForGithubUpdates({ initial: false });
+            }, GH_UPDATE_POLL_MS);
+        };
+        if (document.readyState === 'loading') {
+            updateDomReadyHandler = () => {
+                updateDomReadyHandler = null;
+                start();
+            };
+            document.addEventListener('DOMContentLoaded', updateDomReadyHandler, { once: true });
+        } else {
+            start();
+        }
+    }
+
+
     // ================= Copy Helper & Keyboard Shortcuts Overlay =================
     function copyPlainText(text) {
         const val = String(text || '');
@@ -14231,6 +15033,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             { group: 'Quick Actions', keys: ['Click ID'], label: 'Copy Ticket ID', desc: 'Click the ticket ID in the Customer Ticket header bar', run: () => { if (createSession && createSession.copyId) createSession.copyId(); } },
             { group: 'Quick Actions', keys: ['Menu'], label: 'Copy Ticket Summary', desc: 'Copy a clean plain-text summary of the open ticket', run: () => { if (createSession && createSession.copySummary) createSession.copySummary(); else showNotice('No Ticket Open', 'Open a CRM customer ticket first to copy its summary.'); } },
             { group: 'Quick Actions', keys: ['Menu'], label: 'Open What\u2019s New', desc: 'View recent script updates and release notes', run: () => showChangelog({ manual: true }) },
+            { group: 'Quick Actions', keys: ['Menu'], label: 'Check for Updates', desc: 'Check GitHub for a newer version and changelog', run: () => checkForGithubUpdates({ manual: true }) },
             { group: 'Quick Actions', keys: ['Menu'], label: 'Reset All Menu Positions', desc: 'Return dragged ticket menus and drawers to their defaults', run: () => resetAllMenuPositions() },
             { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'E'], label: 'Open Theme Editor', desc: 'Edit surfaces, glass presets, opacity, borders, and gradients', run: () => { if (typeof window.__WIZZ_THEME_OPEN_EDITOR__ === 'function') window.__WIZZ_THEME_OPEN_EDITOR__(); } },
             { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'N'], label: 'Next Theme Preset', desc: 'Cycle to the next built-in theme preset', run: () => { if (typeof window.__WIZZ_THEME_CYCLE_PRESET__ === 'function') window.__WIZZ_THEME_CYCLE_PRESET__(); } },
@@ -20515,6 +21318,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                             '<button type="button" class="tools-menu-item" data-tool-act="shortcuts"><span>Keyboard Shortcuts</span><span class="tools-menu-meta">Alt+Shift+H</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="reset-positions"><span>Reset Menu Positions</span><span class="tools-menu-meta">Layout</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="changelog"><span>What\u2019s New</span><span class="tools-menu-meta">' + escapeHtml(getScriptVersionLabel()) + '</span></button>' +
+                            '<button type="button" class="tools-menu-item" data-tool-act="check-updates"><span>Check for Updates</span><span class="tools-menu-meta">GitHub</span></button>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -21022,6 +21826,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     resetAllMenuPositions();
                 } else if (act === 'changelog') {
                     showChangelog({ manual: true });
+                } else if (act === 'check-updates') {
+                    checkForGithubUpdates({ manual: true });
                 }
             });
         }
@@ -23237,7 +24043,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const onLiveCrmEvent = (e) => {
             if (syncEngineMode === 'optimized' && e && e.target && e.target.closest) {
-                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) {
+                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) {
                     return;
                 }
             }
@@ -24435,12 +25241,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     };
     const onPopOrHash = () => setTimeout(onNavRefresh, 50);
     const onDocChange = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
         watchTicketForm();
     };
     let clickWatchTimer = null;
     const onDocClick = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
         if (clickWatchTimer) clearTimeout(clickWatchTimer);
         clickWatchTimer = setTimeout(() => {
             clickWatchTimer = null;
@@ -24490,7 +25296,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 let relevant = false;
                 for (const m of mutations) {
                     if (isQolAvatarNode(m.target)) continue;
-                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) continue;
+                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) continue;
                     if (m.target === document.documentElement) { relevant = true; break; }
                     if (m.type === 'attributes' && m.target && m.target.tagName === 'DIALOG') { relevant = true; break; }
                     if (m.type === 'childList') {
@@ -24525,6 +25331,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     window.__WIZZ_SHOW_CHANGELOG__ = () => showChangelog({ manual: true });
+    window.__WIZZ_CHECK_UPDATES__ = () => checkForGithubUpdates({ manual: true });
     window.__WIZZ_SHOW_SHORTCUTS__ = () => showShortcutsModal();
     window.__WIZZ_HELPER_ACTIONS__ = {
         toggleTransfer: () => { ensureTransferPopout(); if (transferPopoutSession && transferPopoutSession.toggle) transferPopoutSession.toggle(); },
@@ -24535,10 +25342,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     };
     if (typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Open Update Changelog', () => showChangelog({ manual: true }));
+        GM_registerMenuCommand('Check for Updates', () => checkForGithubUpdates({ manual: true }));
         GM_registerMenuCommand('Keyboard Shortcuts (Alt+Shift+H)', () => showShortcutsModal());
         GM_registerMenuCommand('Reset All Menu Positions', () => resetAllMenuPositions());
     }
     scheduleAutoChangelog();
+    scheduleUpdateChecker();
 
     window.__WIZZ_SET_SYNC_MODE__ = (mode) => {
         if (createSession && typeof createSession.setSyncMode === 'function') {
@@ -24557,8 +25366,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         closeBuildPopout();
         closeNotice();
         closeChangelog(false);
+        stopUpdateChecker();
         closeShortcutsModal();
-        ['tm-create-wrapper', 'tm-transfer-wrapper', 'tm-build-wrapper', 'tm-autoscale-wrapper', 'tm-notice-wrapper', 'tm-changelog-wrapper', 'tm-shortcuts-wrapper', 'tm-barcode-scan-wrapper', 'tm-barcode-gen-wrapper', 'tm-charge-warn-wrapper'].forEach((id) => {
+        ['tm-create-wrapper', 'tm-transfer-wrapper', 'tm-build-wrapper', 'tm-autoscale-wrapper', 'tm-notice-wrapper', 'tm-changelog-wrapper', 'tm-update-check-wrapper', 'tm-shortcuts-wrapper', 'tm-barcode-scan-wrapper', 'tm-barcode-gen-wrapper', 'tm-charge-warn-wrapper'].forEach((id) => {
             document.querySelectorAll('#' + id).forEach((el) => { try { el.remove(); } catch (_) {} });
         });
         if (outerPollTimer) clearInterval(outerPollTimer);
@@ -24583,6 +25393,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         document.removeEventListener('change', onDocChange, true);
         document.removeEventListener('click', onDocClick, true);
         delete window.__WIZZ_SHOW_CHANGELOG__;
+        delete window.__WIZZ_CHECK_UPDATES__;
         delete window.__WIZZ_SHOW_SHORTCUTS__;
         delete window.__WIZZ_HELPER_ACTIONS__;
         delete window.__WIZZ_HELPER_DESTROY__;
