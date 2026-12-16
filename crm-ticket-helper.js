@@ -31,12 +31,23 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+-Introducing Themes to the ticket system
+-Bug fixes: Fixed Not Updating On the userscript end
+-Fixed an issue where the ui wont load
+
+
+
+    
+v4.41 - Real-Time Update Notifications & Direct Update Flow
+- Added tab-focus & visibility triggers and 25-second live polling with cache-busting so GitHub commits notify immediately without having to refresh
+- Permanently anchored update popups to the page body with Top Layer Popover support so notifications stay visible and are never destroyed when CRM dialogs close
+- Streamlined Update Now with automatic clipboard copy, raw source link, and 1-click Refresh Page action
+- 
+
 v4.40 - Commit Notifications, Update Now & 6-Hour Snooze
 - Pops up a themed notification whenever a new commit is pushed to HerobrinePE/ticket-tool- (showing the author, commit summary, and new release notes or commit bullets)
 - Updated notification actions to Update Now (opens Tampermonkey's install/update page in a new tab with quick fallback steps plus Copy Code and Open Raw) and Not Now (waits the full 6 hours across all open CRM tabs before reminding again)
 - Automatically clears the 6-hour snooze as soon as you update to the new version, while manual Check for Updates always checks immediately
-- This is a test update when, more will roll out eventually. 
-
 
 v4.39 - Built-In GitHub Update Checker (No CSP)
 - Moved GitHub update checking straight into the main script (no separate updater wrapper, no dynamic code execution, and no CSP blocks)
@@ -13777,7 +13788,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.40';
+        return (parsed[0] && parsed[0].version) || 'v4.41';
     }
 
     function hashChangelogText(str) {
@@ -14173,10 +14184,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const GH_API_URL = 'https://api.github.com/repos/' + GH_REPO + '/commits?sha=main&path=' + encodeURIComponent(GH_FILE) + '&per_page=10';
     const GH_RAW_BASE = 'https://raw.githubusercontent.com/' + GH_REPO;
     const GH_RAW_MAIN_URL = GH_RAW_BASE + '/refs/heads/main/' + GH_FILE;
-    const GH_TM_INSTALL_BASE = 'https://www.tampermonkey.net/script_installation.php#url=';
     const GH_UPDATE_STORE_KEY = 'tm_wizz_gh_update_watch_v1';
     const GH_UPDATE_WRAPPER_ID = 'tm-update-check-wrapper';
-    const GH_UPDATE_POLL_MS = 60000;
+    const GH_UPDATE_POLL_MS = 25000;
     const GH_SNOOZE_MS = 6 * 60 * 60 * 1000;
     const GH_RAW_FALLBACK_COOLDOWN_MS = 1800000;
 
@@ -14187,6 +14197,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     let updateCheckSeq = 0;
     let updateStartupTimer = 0;
     let updatePollTimer = 0;
+    let updateVisibilityHandler = null;
+    let updateFocusHandler = null;
+    let updateLastFocusCheck = 0;
     let updateDomReadyHandler = null;
     let updateLastFetchedSha = '';
     let updateLastFetchedCode = '';
@@ -14391,6 +14404,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             updateBox = null;
         }
         if (updateWrapper) {
+            try { if (typeof updateWrapper.hidePopover === 'function') updateWrapper.hidePopover(); } catch (_) {}
             try { updateWrapper.remove(); } catch (_) {}
             updateWrapper = null;
         }
@@ -14420,7 +14434,6 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const commit = info.commit || { sha: 'main', message: '', author: 'GitHub' };
         const realSha = isRealCommitSha(commit.sha);
         const rawUrl = realSha ? (GH_RAW_BASE + '/' + commit.sha + '/' + GH_FILE) : GH_RAW_MAIN_URL;
-        const installUrl = GH_TM_INSTALL_BASE + encodeURIComponent(rawUrl);
         const releases = Array.isArray(info.releases) && info.releases.length ? info.releases : [];
         const latest = releases[0] || null;
         const older = releases.slice(1);
@@ -14435,7 +14448,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         };
 
         const mount = () => {
-            const host = currentChangelogHost();
+            const host = document.body || document.documentElement;
             if (!host) return;
             closeUpdatePopup('none');
             updateActive = true;
@@ -14448,7 +14461,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 top: 'auto',
                 right: 'auto',
                 width: 'min(404px, calc(100vw - 32px))',
+                'z-index': '2147483647',
             });
+            try { wrapper.setAttribute('popover', 'manual'); } catch (_) {}
             const shadow = wrapper.attachShadow({ mode: 'open' });
             const upCss = BASE_CSS + `
                 .box.up-card {
@@ -14710,9 +14725,16 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 afterUpdateBox.className = 'up-tip';
                 afterUpdateBox.hidden = true;
                 const tipText = document.createElement('span');
-                tipText.textContent = 'Click Update in the new Tampermonkey tab, then refresh this page. If it didn\u2019t open, click the Tampermonkey icon \u2192 Check for userscript updates, or copy the code below.';
+                tipText.textContent = 'Code copied to clipboard! In Tampermonkey: click Tampermonkey icon \u2192 Check for userscript updates (or paste copied code), then click Refresh Page:';
                 const tipRow = document.createElement('div');
                 tipRow.className = 'up-tip-row';
+
+                const refreshBtn = document.createElement('button');
+                refreshBtn.type = 'button';
+                refreshBtn.className = 'up-link is-primary';
+                refreshBtn.textContent = 'Refresh Page';
+                refreshBtn.title = 'Reload page to run the updated script';
+                refreshBtn.addEventListener('click', () => window.location.reload());
 
                 const copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
@@ -14722,14 +14744,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     if (targetSha && updateLastFetchedSha === targetSha && updateLastFetchedCode) {
                         const ok = await copyPlainText(updateLastFetchedCode);
                         if (copyBtn.isConnected) {
-                            copyBtn.textContent = ok ? 'Copied!' : 'Use Open Raw';
+                            copyBtn.textContent = ok ? 'Copied!' : 'Click to Copy';
                             setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'Copy Code'; }, 2000);
                         }
                         return;
                     }
                     copyBtn.disabled = true;
                     copyBtn.textContent = 'Fetching\u2026';
-                    const res = await gmFetchText(realSha ? rawUrl : (GH_RAW_MAIN_URL + '?_=' + Date.now()));
+                    const res = await gmFetchText(realSha ? rawUrl : (GH_RAW_MAIN_URL + '?_cb=' + Date.now()));
                     const code = res && typeof res.responseText === 'string' ? res.responseText : '';
                     if (!copyBtn.isConnected) return;
                     copyBtn.disabled = false;
@@ -14754,6 +14776,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 openRaw.rel = 'noopener noreferrer';
                 openRaw.textContent = 'Open Raw';
 
+                tipRow.appendChild(refreshBtn);
                 tipRow.appendChild(copyBtn);
                 tipRow.appendChild(openRaw);
                 afterUpdateBox.appendChild(tipText);
@@ -14797,16 +14820,28 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
                 const updateLink = document.createElement('a');
                 updateLink.className = 'up-link is-primary';
-                updateLink.href = installUrl;
+                updateLink.href = rawUrl;
                 updateLink.target = '_blank';
                 updateLink.rel = 'noopener noreferrer';
                 updateLink.textContent = 'Update Now';
-                updateLink.addEventListener('click', () => {
+                updateLink.addEventListener('click', async () => {
                     clickedUpdate = true;
+                    const targetSha = commit.sha || '';
+                    if (targetSha && updateLastFetchedSha === targetSha && updateLastFetchedCode) {
+                        await copyPlainText(updateLastFetchedCode);
+                    } else {
+                        gmFetchText(realSha ? rawUrl : (GH_RAW_MAIN_URL + '?_cb=' + Date.now())).then((res) => {
+                            if (res && res.responseText) {
+                                updateLastFetchedSha = targetSha;
+                                updateLastFetchedCode = res.responseText;
+                                copyPlainText(res.responseText);
+                            }
+                        });
+                    }
                     if (afterUpdateBox) afterUpdateBox.hidden = false;
-                    hint.textContent = 'Refresh tab after updating';
+                    hint.textContent = 'Refresh page after updating';
                     notNowBtn.textContent = status === 'commit' ? 'Mark Done' : 'Done';
-                    notNowBtn.title = status === 'commit' ? 'Mark this commit as seen' : 'Close (reminds again in 6 hours if not updated)';
+                    notNowBtn.title = status === 'commit' ? 'Mark this commit as seen' : 'Close';
                 });
 
                 actions.appendChild(notNowBtn);
@@ -14834,6 +14869,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             shadow.appendChild(box);
 
             host.appendChild(wrapper);
+            try {
+                if (typeof wrapper.showPopover === 'function') wrapper.showPopover();
+            } catch (_) {}
             updateWrapper = wrapper;
             updateBox = box;
             themedBoxes.add(box);
@@ -14866,12 +14904,20 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             ? cached.releases
             : (cached.commitRelease ? [cached.commitRelease] : (Array.isArray(cached.releases) ? cached.releases : []));
 
+        const existingWrapper = document.getElementById(GH_UPDATE_WRAPPER_ID);
+        const isMounted = Boolean(existingWrapper && existingWrapper.isConnected);
+        if (!isMounted && updateActive) {
+            updateActive = false;
+            updateWrapper = null;
+            updateBox = null;
+        }
+
         const hasUpdate = cmp > 0 || (cmp === 0 && (isNewCommit || logChanged));
         if (hasUpdate) {
             if (!manual && saved.snoozedUntil && Date.now() < saved.snoozedUntil) {
                 return;
             }
-            if (!manual && updateActive && updateCurrentActionable && cached.sha && updateCurrentSha === String(cached.sha)) {
+            if (!manual && updateActive && updateCurrentActionable && cached.sha && updateCurrentSha === String(cached.sha) && isMounted) {
                 return;
             }
             showUpdatePopup({
@@ -14917,7 +14963,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 if (!manual && saved.etag && saved.cached && saved.cached.commitRelease) {
                     headers['If-None-Match'] = saved.etag;
                 }
-                apiRes = await gmFetchText(GH_API_URL, headers);
+                const apiUrl = GH_API_URL + '&_cb=' + now;
+                apiRes = await gmFetchText(apiUrl, headers);
                 if (seq !== updateCheckSeq) return;
             }
 
@@ -14991,8 +15038,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 nextRateLimitUntil = resetSec > 0 ? Math.max(now + 60000, resetSec * 1000) : (now + GH_RAW_FALLBACK_COOLDOWN_MS);
             }
 
-            // Fallback directly to raw main branch on manual check or periodically on initial load
-            const canFallback = manual || (initial && (!saved.lastRawFallbackAt || (now - saved.lastRawFallbackAt) >= GH_RAW_FALLBACK_COOLDOWN_MS));
+            // Fallback directly to raw main branch on manual check, or periodically when API is rate-limited or fails
+            const canFallback = manual || !saved.rateLimitUntil || now >= saved.rateLimitUntil || (now - (saved.lastRawFallbackAt || 0) >= 30000);
             if (!canFallback) {
                 if (nextRateLimitUntil !== (saved.rateLimitUntil || 0)) {
                     writeUpdateStore({ ...saved, rateLimitUntil: nextRateLimitUntil });
@@ -15000,7 +15047,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 return;
             }
 
-            const fbRes = await gmFetchText(GH_RAW_MAIN_URL + '?_=' + now);
+            const fbRes = await gmFetchText(GH_RAW_MAIN_URL + '?_cb=' + now);
             if (seq !== updateCheckSeq) return;
             const fbCode = fbRes && typeof fbRes.responseText === 'string' ? fbRes.responseText : '';
             if (!fbRes || fbRes.status < 200 || fbRes.status >= 300 || !fbCode.includes('==UserScript==')) {
@@ -15054,6 +15101,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     function stopUpdateChecker() {
+        if (updateVisibilityHandler) {
+            document.removeEventListener('visibilitychange', updateVisibilityHandler);
+            updateVisibilityHandler = null;
+        }
+        if (updateFocusHandler) {
+            window.removeEventListener('focus', updateFocusHandler);
+            updateFocusHandler = null;
+        }
         if (updateDomReadyHandler) {
             document.removeEventListener('DOMContentLoaded', updateDomReadyHandler);
             updateDomReadyHandler = null;
@@ -15071,6 +15126,20 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
     function scheduleUpdateChecker() {
         stopUpdateChecker();
+        const onTabActive = () => {
+            if (document.visibilityState === 'visible') {
+                const now = Date.now();
+                if (now - updateLastFocusCheck >= 5000) {
+                    updateLastFocusCheck = now;
+                    checkForGithubUpdates({ initial: false });
+                }
+            }
+        };
+        updateVisibilityHandler = onTabActive;
+        updateFocusHandler = onTabActive;
+        document.addEventListener('visibilitychange', updateVisibilityHandler);
+        window.addEventListener('focus', updateFocusHandler);
+
         const start = () => {
             updateStartupTimer = setTimeout(() => {
                 updateStartupTimer = 0;
