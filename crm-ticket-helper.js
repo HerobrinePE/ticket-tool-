@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.38
+// @version      4.39
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -30,6 +30,12 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+Deploying Test 4.39
+    
+BUG Fixes - 
+Fixed themes not loading 
+Fixed main loader to now detect and update scripts when a commit happens
+    
 v4.38 - Friendlier UI, Shortcuts Guide & Quick Actions
 - Added searchable Keyboard Shortcuts overlay (Alt+Shift+H, Tools -> Keyboard Shortcuts, Command Palette, or Tampermonkey menu) with clickable actions
 - Upgraded Command Palette (Alt+Shift+K) to launch Ticket Helper actions directly (Transfer & Build drawers, Shortcuts, Copy Summary, History, Reset Positions)
