@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.42
+// @version      4.41
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -31,9 +31,6 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
-
-Introducing the themes systems and live updates.
-    
 v4.41 - Real-Time Update Notifications & Direct Update Flow
 - Added tab-focus & visibility triggers and 25-second live polling with cache-busting so GitHub commits notify immediately without having to refresh
 - Permanently anchored update popups to the page body with Top Layer Popover support so notifications stay visible and are never destroyed when CRM dialogs close
