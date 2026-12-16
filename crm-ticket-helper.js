@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.37
+// @version      4.38
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
-// @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
+// @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
 // @author       You
 // @match        https://crm.thewizzcomputers.com/*
 // @run-at       document-start
@@ -30,6 +30,16 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+v4.38 - Friendlier UI, Shortcuts Guide & Quick Actions
+- Added searchable Keyboard Shortcuts overlay (Alt+Shift+H, Tools -> Keyboard Shortcuts, Command Palette, or Tampermonkey menu) with clickable actions
+- Upgraded Command Palette (Alt+Shift+K) to launch Ticket Helper actions directly (Transfer & Build drawers, Shortcuts, Copy Summary, History, Reset Positions)
+- Added one-click Ticket ID copying directly on the Customer Ticket header badge
+- Added Copy Ticket Summary in Tools and Command Palette for pasting clean summaries into chat or email
+- Added 2-click confirmation on the Ticket Menu Reset button to prevent accidental loss of edits
+- Added Alt+1 / Alt+2 / Alt+3 tab switching inside the expanded Customer Ticket menu (Details, Parts & Fees, Sign & Send)
+- Added Reset Menu Positions to bring the Ticket Menu, Build drawer, or Transfer drawer back to their default spots
+- Made the Tools dropdown scrollable on smaller screens and added Copy Notes & Shortcuts buttons to the What's New popup
+
 v4.37 - Unified Release & Built-In Changelog
 - Combined clean, unminified Wizz Ticket Helper (v4.26) and Technician Theme Generator (v7.4) into one crm-ticket-helper.js file
 - Added auto-showing What's New changelog popup whenever @version or UPDATE_LOG changes (reopen via Tools -> What's New, Command Palette, or Tampermonkey menu)
@@ -1299,7 +1309,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (!node) return false;
         const ui = document.getElementById(UI_ID);
         if (ui && ui.contains(node)) return true;
-        return Boolean(node.closest && node.closest('[data-tm-physics], #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
+        return Boolean(node.closest && node.closest('[data-tm-physics], #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
     };
 
     const isQolAvatarNode = (el) => {
@@ -1609,7 +1619,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const popupExcludeSel = POPUP_SELECTORS.map((s) => `:not(${s}):not(${s} *)`).join('');
         const surfaceExcludeSel = [...STAFF_MENU_SELECTORS, ...PANEL_SELECTORS, '.topbar'].map((s) => `:not(${s})`).join('');
-        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
+        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
         const gradSyncCss = gradActive ? [
             `html[data-wz-active="1"][data-wz-grad="1"] { background-image: var(--wz-grad-img, none) !important; background-size: 100% 100% !important; background-position: 0 0 !important; background-repeat: no-repeat !important; background-attachment: fixed !important; background-color: var(--wz-solid, #1c1c1c) !important; min-height: 100% !important; }`,
             `html[data-wz-active="1"][data-wz-grad="1"] > body { background-color: transparent !important; background-image: none !important; min-height: 100vh !important; }`,
@@ -3137,7 +3147,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const items = [
             { title: enabled ? 'Turn Theme OFF' : 'Turn Theme ON', meta: 'Toggle', run: () => toggle() },
             { title: 'Open Theme Editor', meta: 'Alt+Shift+E', run: () => openThemeEditorPopup() },
+            { title: 'Open Keyboard Shortcuts Guide', meta: 'Alt+Shift+H', run: () => { if (typeof window.__WIZZ_SHOW_SHORTCUTS__ === 'function') window.__WIZZ_SHOW_SHORTCUTS__(); } },
             { title: "Open What's New Changelog", meta: 'Updates', run: () => { if (typeof window.__WIZZ_SHOW_CHANGELOG__ === 'function') window.__WIZZ_SHOW_CHANGELOG__(); } },
+            { title: 'Toggle Transfer Form Drawer', meta: 'Alt+Shift+T', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.toggleTransfer) window.__WIZZ_HELPER_ACTIONS__.toggleTransfer(); } },
+            { title: 'Toggle Build Ticket Drawer', meta: 'Alt+Shift+B', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.toggleBuild) window.__WIZZ_HELPER_ACTIONS__.toggleBuild(); } },
+            { title: 'Copy Ticket Summary', meta: 'Ticket Helper', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.copySummary) window.__WIZZ_HELPER_ACTIONS__.copySummary(); } },
+            { title: 'Open Recent History / Import JSON', meta: 'Ticket Helper', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.openHistory) window.__WIZZ_HELPER_ACTIONS__.openHistory(); } },
+            { title: 'Reset All Menu Positions', meta: 'Layout', run: () => { if (window.__WIZZ_HELPER_ACTIONS__ && window.__WIZZ_HELPER_ACTIONS__.resetPositions) window.__WIZZ_HELPER_ACTIONS__.resetPositions(); } },
+            { title: 'Next Theme Preset', meta: 'Alt+Shift+N', run: () => cyclePreset() },
             { title: 'Random Accent Color', meta: 'Alt+Shift+R', run: () => randomizeAccent() },
             { title: 'Match Accent to Background', meta: 'Contrast', run: () => matchAccentToBackground() },
             { title: 'Auto-Fix Link Contrast (WCAG AA)', meta: 'Accessibility', run: () => { if (autoFixContrast()) pulseSwatch(); } },
@@ -8266,6 +8283,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     window.addEventListener('keydown', onWindowKeydown);
 
     window.__WIZZ_THEME_OPEN_EDITOR__ = openThemeEditorPopup;
+    window.__WIZZ_THEME_CYCLE_PRESET__ = cyclePreset;
+    window.__WIZZ_THEME_TOGGLE__ = toggle;
+    window.__WIZZ_THEME_OPEN_PALETTE__ = openCommandPalette;
+    window.__WIZZ_THEME_RANDOM_ACCENT__ = randomizeAccent;
     window.__WIZZ_THEME_DESTROY__ = () => {
         try { stopCycle(); } catch (_) {}
         try { stopDiagnostics(); } catch (_) {}
@@ -8318,6 +8339,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             forEachMatch(rule.selectors, (el) => clearProps(el, rule.props));
         }
         delete window.__WIZZ_THEME_OPEN_EDITOR__;
+        delete window.__WIZZ_THEME_CYCLE_PRESET__;
+        delete window.__WIZZ_THEME_TOGGLE__;
+        delete window.__WIZZ_THEME_OPEN_PALETTE__;
+        delete window.__WIZZ_THEME_RANDOM_ACCENT__;
         delete window.__WIZZ_THEME_DESTROY__;
     };
 
@@ -13736,7 +13761,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.37';
+        return (parsed[0] && parsed[0].version) || 'v4.38';
     }
 
     function hashChangelogText(str) {
@@ -14035,13 +14060,39 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const hint = document.createElement('span');
         hint.className = 'cl-hint';
         hint.textContent = "Tools \u2192 What's New";
+        const footActions = document.createElement('div');
+        footActions.style.display = 'flex';
+        footActions.style.alignItems = 'center';
+        footActions.style.gap = '6px';
+        const copyNotesBtn = document.createElement('button');
+        copyNotesBtn.type = 'button';
+        copyNotesBtn.textContent = 'Copy';
+        copyNotesBtn.title = 'Copy latest release notes';
+        copyNotesBtn.addEventListener('click', () => {
+            const plain = latest.version + (latest.title ? ' - ' + latest.title : '') + '\n' + latest.items.map((it) => '- ' + it).join('\n');
+            copyPlainText(plain).then(() => {
+                copyNotesBtn.textContent = 'Copied';
+                setTimeout(() => { if (copyNotesBtn.isConnected) copyNotesBtn.textContent = 'Copy'; }, 1600);
+            });
+        });
+        const keysBtn = document.createElement('button');
+        keysBtn.type = 'button';
+        keysBtn.textContent = 'Shortcuts';
+        keysBtn.title = 'View keyboard shortcuts (Alt+Shift+H)';
+        keysBtn.addEventListener('click', () => {
+            closeChangelog(true);
+            showShortcutsModal();
+        });
         const okBtn = document.createElement('button');
         okBtn.type = 'button';
         okBtn.className = 'primary';
         okBtn.textContent = 'Got it';
         okBtn.addEventListener('click', () => closeChangelog(true));
+        footActions.appendChild(copyNotesBtn);
+        footActions.appendChild(keysBtn);
+        footActions.appendChild(okBtn);
         foot.appendChild(hint);
-        foot.appendChild(okBtn);
+        foot.appendChild(footActions);
 
         box.appendChild(head);
         box.appendChild(body);
@@ -14099,6 +14150,350 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
     }
 
+
+    // ================= Copy Helper & Keyboard Shortcuts Overlay =================
+    function copyPlainText(text) {
+        const val = String(text || '');
+        if (!val) return Promise.resolve(false);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            return navigator.clipboard.writeText(val).then(() => true, () => {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = val;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    ta.remove();
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            });
+        }
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            return Promise.resolve(true);
+        } catch (_) {
+            return Promise.resolve(false);
+        }
+    }
+
+    const SHORTCUTS_WRAPPER_ID = 'tm-shortcuts-wrapper';
+    let shortcutsWrapper = null;
+    let shortcutsBox = null;
+
+    const onShortcutsKeydown = (e) => {
+        if (e && e.key === 'Escape' && shortcutsWrapper) {
+            e.stopPropagation();
+            closeShortcutsModal();
+        }
+    };
+
+    function closeShortcutsModal() {
+        window.removeEventListener('keydown', onShortcutsKeydown, true);
+        if (shortcutsBox) {
+            themedBoxes.delete(shortcutsBox);
+            shortcutsBox = null;
+        }
+        if (shortcutsWrapper) {
+            try { shortcutsWrapper.remove(); } catch (_) {}
+            shortcutsWrapper = null;
+        }
+        document.querySelectorAll('#' + SHORTCUTS_WRAPPER_ID).forEach((el) => {
+            try { el.remove(); } catch (_) {}
+        });
+    }
+
+    function getShortcutCatalog() {
+        return [
+            { group: 'Ticket Helper', keys: ['Alt', 'Shift', 'T'], label: 'Toggle Transfer Form drawer', desc: 'Open or close the standalone right-edge transfer sheet', run: () => { ensureTransferPopout(); if (transferPopoutSession && transferPopoutSession.toggle) transferPopoutSession.toggle(); } },
+            { group: 'Ticket Helper', keys: ['Alt', 'Shift', 'B'], label: 'Toggle Build Ticket drawer', desc: 'Open or close the 3-per-page stock build queue drawer', run: () => { ensureBuildPopout(); if (buildPopoutSession && buildPopoutSession.toggle) buildPopoutSession.toggle(); } },
+            { group: 'Ticket Helper', keys: ['Alt', '1'], label: 'Details tab', desc: 'Switch to Details inside an open Customer Ticket menu', run: () => { if (createSession && createSession.setTab) createSession.setTab('details'); } },
+            { group: 'Ticket Helper', keys: ['Alt', '2'], label: 'Parts & Fees tab', desc: 'Switch to Parts & Fees inside an open Customer Ticket menu', run: () => { if (createSession && createSession.setTab) createSession.setTab('parts'); } },
+            { group: 'Ticket Helper', keys: ['Alt', '3'], label: 'Sign & Send tab', desc: 'Switch to Sign & Send inside an open Customer Ticket menu', run: () => { if (createSession && createSession.setTab) createSession.setTab('sign'); } },
+            { group: 'Quick Actions', keys: ['Alt', 'Shift', 'K'], label: 'Command Palette', desc: 'Search and run any theme or ticket action', run: () => { if (typeof window.__WIZZ_THEME_OPEN_PALETTE__ === 'function') window.__WIZZ_THEME_OPEN_PALETTE__(); } },
+            { group: 'Quick Actions', keys: ['Alt', 'Shift', 'H'], label: 'Keyboard Shortcuts', desc: 'Open or close this searchable shortcut reference', run: () => {} },
+            { group: 'Quick Actions', keys: ['Click ID'], label: 'Copy Ticket ID', desc: 'Click the ticket ID in the Customer Ticket header bar', run: () => { if (createSession && createSession.copyId) createSession.copyId(); } },
+            { group: 'Quick Actions', keys: ['Menu'], label: 'Copy Ticket Summary', desc: 'Copy a clean plain-text summary of the open ticket', run: () => { if (createSession && createSession.copySummary) createSession.copySummary(); else showNotice('No Ticket Open', 'Open a CRM customer ticket first to copy its summary.'); } },
+            { group: 'Quick Actions', keys: ['Menu'], label: 'Open What\u2019s New', desc: 'View recent script updates and release notes', run: () => showChangelog({ manual: true }) },
+            { group: 'Quick Actions', keys: ['Menu'], label: 'Reset All Menu Positions', desc: 'Return dragged ticket menus and drawers to their defaults', run: () => resetAllMenuPositions() },
+            { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'E'], label: 'Open Theme Editor', desc: 'Edit surfaces, glass presets, opacity, borders, and gradients', run: () => { if (typeof window.__WIZZ_THEME_OPEN_EDITOR__ === 'function') window.__WIZZ_THEME_OPEN_EDITOR__(); } },
+            { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'N'], label: 'Next Theme Preset', desc: 'Cycle to the next built-in theme preset', run: () => { if (typeof window.__WIZZ_THEME_CYCLE_PRESET__ === 'function') window.__WIZZ_THEME_CYCLE_PRESET__(); } },
+            { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'D'], label: 'Toggle Theme On / Off', desc: 'Quickly disable or re-enable the custom theme', run: () => { if (typeof window.__WIZZ_THEME_TOGGLE__ === 'function') window.__WIZZ_THEME_TOGGLE__(); } },
+            { group: 'Theme & Editor', keys: ['Alt', 'Shift', 'R'], label: 'Random Accent Color', desc: 'Generate a fresh accent color for the active theme', run: () => { if (typeof window.__WIZZ_THEME_RANDOM_ACCENT__ === 'function') window.__WIZZ_THEME_RANDOM_ACCENT__(); } },
+            { group: 'Extras', keys: ['Alt', 'Shift', 'P'], label: 'Falling Physics Blocks', desc: 'Drop interactive physics blocks onto the page', run: null },
+            { group: 'Extras', keys: ['Alt', 'Shift', 'F'], label: 'Page Elements Fall', desc: 'Drop individual page elements with gravity (Esc stops)', run: null },
+            { group: 'Extras', keys: ['Alt', 'Shift', 'X'], label: 'Collapse Whole Page', desc: 'Trigger full-page gravity collapse (Esc stops)', run: null },
+            { group: 'Navigation', keys: ['Esc'], label: 'Close Active Overlay', desc: 'Close open dropdowns, modals, changelog, or physics', run: null },
+        ];
+    }
+
+    function resetAllMenuPositions() {
+        let count = 0;
+        if (createSession && typeof createSession.resetPosition === 'function') {
+            try { createSession.resetPosition(); count++; } catch (_) {}
+        }
+        if (buildPopoutSession && typeof buildPopoutSession.resetPosition === 'function') {
+            try { buildPopoutSession.resetPosition(); count++; } catch (_) {}
+        }
+        if (transferPopoutSession && typeof transferPopoutSession.resetPosition === 'function') {
+            try { transferPopoutSession.resetPosition(); count++; } catch (_) {}
+        }
+        try { localStorage.removeItem(MENU_POS_KEY); localStorage.removeItem(AUTOSCALE_POS_KEY); } catch (_) {}
+        showNotice('Positions Reset', count ? 'Moved ' + count + ' active panel' + (count === 1 ? '' : 's') + ' back to default positions.' : 'Saved menu position reset to default.');
+    }
+
+    function showShortcutsModal() {
+        if (shortcutsWrapper && shortcutsWrapper.isConnected) {
+            closeShortcutsModal();
+            return;
+        }
+        const host = currentChangelogHost();
+        if (!host) return;
+        closeShortcutsModal();
+
+        const wrapper = makeFloatingWrapper(SHORTCUTS_WRAPPER_ID, {
+            inset: '0',
+            width: '100vw',
+            height: '100dvh',
+            display: 'flex',
+            'align-items': 'center',
+            'justify-content': 'center',
+            padding: '16px',
+            background: 'rgba(0, 0, 0, 0.56)',
+        });
+        wrapper.addEventListener('click', (e) => {
+            if (e.target === wrapper) closeShortcutsModal();
+        });
+
+        const shadow = wrapper.attachShadow({ mode: 'open' });
+        const css = BASE_CSS + `
+            :host { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+            .box.sc-card {
+                width: min(560px, calc(100vw - 32px));
+                max-height: min(620px, calc(100dvh - 32px));
+                display: flex;
+                flex-direction: column;
+                font-size: 12.5px;
+            }
+            .sc-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 13px 16px;
+                border-bottom: 1px solid var(--th-line, rgba(255,255,255,0.1));
+                background: var(--th-surface, transparent);
+            }
+            .sc-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+            .sc-title { font-size: 14px; font-weight: 700; color: var(--th-accent-text, #f5c451); }
+            .sc-sub { font-size: 11.5px; color: var(--th-muted, #a1a1aa); }
+            .sc-close { border: none; background: transparent; color: var(--th-muted, #a1a1aa); font-size: 18px; line-height: 1; padding: 3px 7px; min-height: 26px; }
+            .sc-close:hover { background: var(--th-hover, rgba(255,255,255,0.08)); color: var(--th-text, #fff); }
+            .sc-search-wrap { padding: 10px 16px; border-bottom: 1px solid var(--th-line, rgba(255,255,255,0.08)); }
+            .sc-search {
+                width: 100%;
+                padding: 8px 11px;
+                border-radius: var(--th-btn-radius, 7px);
+                border: 1px solid var(--th-line, rgba(255,255,255,0.14));
+                background: var(--th-input-bg, rgba(0,0,0,0.28));
+                color: var(--th-text, #f4f4f5);
+                font: inherit;
+                font-size: 12.5px;
+                outline: none;
+            }
+            .sc-search:focus { border-color: var(--th-accent, #f5c451); box-shadow: 0 0 0 2px var(--th-accent-soft, rgba(245,196,81,0.18)); }
+            .sc-body { padding: 10px 16px 14px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; }
+            .sc-group-label { font-size: 11px; font-weight: 700; color: var(--th-muted, #a1a1aa); margin-bottom: 6px; letter-spacing: 0.02em; }
+            .sc-rows { display: flex; flex-direction: column; gap: 3px; }
+            .sc-row {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 8px 10px;
+                border-radius: var(--th-btn-radius, 7px);
+                border: 1px solid transparent;
+                background: transparent;
+                color: var(--th-text, #f4f4f5);
+                text-align: left;
+                white-space: normal;
+                font-weight: 400;
+            }
+            button.sc-row:hover { background: var(--th-hover, rgba(255,255,255,0.06)); border-color: var(--th-line, rgba(255,255,255,0.1)); }
+            .sc-row-static { cursor: default; }
+            .sc-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+            .sc-row-label { font-size: 12.5px; font-weight: 600; color: var(--th-text, #f4f4f5); }
+            .sc-row-desc { font-size: 11px; color: var(--th-muted, #a1a1aa); }
+            .sc-keys { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+            .sc-kbd {
+                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                font-size: 10.5px;
+                font-weight: 600;
+                padding: 2px 6px;
+                border-radius: 5px;
+                border: 1px solid var(--th-line, rgba(255,255,255,0.18));
+                background: var(--th-surface-alt, rgba(0,0,0,0.32));
+                color: var(--th-text, #f4f4f5);
+                white-space: nowrap;
+            }
+            .sc-empty { padding: 28px 12px; text-align: center; color: var(--th-muted, #a1a1aa); font-size: 12.5px; }
+            .sc-foot {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 10px 16px;
+                border-top: 1px solid var(--th-line, rgba(255,255,255,0.1));
+                background: var(--th-surface, transparent);
+                font-size: 11px;
+                color: var(--th-muted, #a1a1aa);
+            }
+        `;
+        attachShadowCss(shadow, css);
+
+        const box = document.createElement('div');
+        box.className = 'box sc-card';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-label', 'Keyboard Shortcuts');
+
+        const head = document.createElement('div');
+        head.className = 'sc-head';
+        const tw = document.createElement('div');
+        tw.className = 'sc-title-wrap';
+        const title = document.createElement('span');
+        title.className = 'sc-title';
+        title.textContent = 'Keyboard Shortcuts & Quick Actions';
+        const sub = document.createElement('span');
+        sub.className = 'sc-sub';
+        sub.textContent = 'Click any highlighted row to run it immediately · Press Esc to close';
+        tw.appendChild(title);
+        tw.appendChild(sub);
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'sc-close';
+        closeBtn.setAttribute('aria-label', 'Close shortcuts');
+        closeBtn.textContent = '\u00D7';
+        closeBtn.addEventListener('click', closeShortcutsModal);
+        head.appendChild(tw);
+        head.appendChild(closeBtn);
+
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'sc-search-wrap';
+        const searchInput = document.createElement('input');
+        searchInput.type = 'search';
+        searchInput.className = 'sc-search';
+        searchInput.placeholder = 'Filter shortcuts or actions...';
+        searchWrap.appendChild(searchInput);
+
+        const body = document.createElement('div');
+        body.className = 'sc-body';
+
+        const catalog = getShortcutCatalog();
+        const renderRows = (query) => {
+            const q = String(query || '').trim().toLowerCase();
+            body.textContent = '';
+            const filtered = q
+                ? catalog.filter((item) => (item.label + ' ' + item.desc + ' ' + item.group + ' ' + item.keys.join(' ')).toLowerCase().includes(q))
+                : catalog;
+            if (!filtered.length) {
+                const empty = document.createElement('div');
+                empty.className = 'sc-empty';
+                empty.textContent = 'No shortcuts match "' + query + '".';
+                body.appendChild(empty);
+                return;
+            }
+            const groups = [];
+            const byGroup = new Map();
+            for (const item of filtered) {
+                if (!byGroup.has(item.group)) { byGroup.set(item.group, []); groups.push(item.group); }
+                byGroup.get(item.group).push(item);
+            }
+            for (const g of groups) {
+                const sec = document.createElement('div');
+                const gl = document.createElement('div');
+                gl.className = 'sc-group-label';
+                gl.textContent = g;
+                const rows = document.createElement('div');
+                rows.className = 'sc-rows';
+                for (const item of byGroup.get(g)) {
+                    const row = document.createElement(typeof item.run === 'function' ? 'button' : 'div');
+                    if (row.tagName === 'BUTTON') {
+                        row.type = 'button';
+                        row.className = 'sc-row';
+                        row.addEventListener('click', () => {
+                            closeShortcutsModal();
+                            try { item.run(); } catch (_) {}
+                        });
+                    } else {
+                        row.className = 'sc-row sc-row-static';
+                    }
+                    const txt = document.createElement('div');
+                    txt.className = 'sc-row-text';
+                    const lbl = document.createElement('span');
+                    lbl.className = 'sc-row-label';
+                    lbl.textContent = item.label;
+                    const dsc = document.createElement('span');
+                    dsc.className = 'sc-row-desc';
+                    dsc.textContent = item.desc;
+                    txt.appendChild(lbl);
+                    txt.appendChild(dsc);
+                    const keysEl = document.createElement('div');
+                    keysEl.className = 'sc-keys';
+                    item.keys.forEach((k) => {
+                        const kbd = document.createElement('kbd');
+                        kbd.className = 'sc-kbd';
+                        kbd.textContent = k;
+                        keysEl.appendChild(kbd);
+                    });
+                    row.appendChild(txt);
+                    row.appendChild(keysEl);
+                    rows.appendChild(row);
+                }
+                sec.appendChild(gl);
+                sec.appendChild(rows);
+                body.appendChild(sec);
+            }
+        };
+        searchInput.addEventListener('input', () => renderRows(searchInput.value));
+        renderRows('');
+
+        const foot = document.createElement('div');
+        foot.className = 'sc-foot';
+        const footHint = document.createElement('span');
+        footHint.textContent = 'Wizz Ticket Helper ' + getScriptVersionLabel();
+        const doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'primary';
+        doneBtn.textContent = 'Done';
+        doneBtn.addEventListener('click', closeShortcutsModal);
+        foot.appendChild(footHint);
+        foot.appendChild(doneBtn);
+
+        box.appendChild(head);
+        box.appendChild(searchWrap);
+        box.appendChild(body);
+        box.appendChild(foot);
+        shadow.appendChild(box);
+        host.appendChild(wrapper);
+        shortcutsWrapper = wrapper;
+        shortcutsBox = box;
+        themedBoxes.add(box);
+        applyThemeToBox(box);
+        window.addEventListener('keydown', onShortcutsKeydown, true);
+        setTimeout(() => { try { searchInput.focus(); } catch (_) {} }, 20);
+    }
     // ============================================================ SECTION 8: Stock Build Popout Controller
     const MENU_POS_KEY = 'tm_ticket_menu_pos_v1';
     const DEFAULT_MENU_POS = { left: 16, top: 16 };
@@ -17337,6 +17732,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         buildPopoutSession = {
             box,
             refreshChrome,
+            resetPosition: () => { preferredBottom = DEFAULT_BUILD_EDGE_BOTTOM; applyBuildEdgeBottom(preferredBottom, true); saveBuildEdgeBottom(preferredBottom); },
             reclamp: () => requestAnimationFrame(() => applyBuildEdgeBottom(preferredBottom, false)),
             toggle: () => setExpanded(!isExpanded),
             isExpanded: () => isExpanded,
@@ -18217,6 +18613,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             box,
             refreshChrome,
             refreshNoCustToggle,
+            resetPosition: () => { preferredBottom = DEFAULT_TRANSFER_EDGE_BOTTOM; applyEdgeBottom(preferredBottom, true); saveTransferEdgeBottom(preferredBottom); },
             refreshFromStorage: () => {
                 const stored = loadStandaloneTransferDraft();
                 if (stored) {
@@ -19115,6 +19512,13 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
                 font-variant-numeric: tabular-nums;
                 white-space: nowrap;
+                cursor: copy;
+                padding: 1px 5px;
+                border-radius: 5px;
+                transition: background 0.14s ease, color 0.14s ease;
+            }
+            .ticket-id-badge:hover {
+                background: var(--th-accent-soft, rgba(245, 196, 81, 0.16));
             }
             .mini-owner-pill {
                 font-size: 10.5px;
@@ -19294,7 +19698,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 position: absolute;
                 right: 0;
                 top: calc(100% + 5px);
-                width: 224px;
+                width: 248px;
+                max-height: min(440px, calc(100dvh - 180px));
+                overflow-y: auto;
+                overscroll-behavior: contain;
                 padding: 5px;
                 border-radius: var(--th-btn-radius, 8px);
                 border: 1px solid var(--th-accent-border);
@@ -20044,7 +20451,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 '<div class="mini-info" title="Drag to move · Click to pop out / collapse · Double-click grip to reset">' +
                     '<span class="drag-grip" aria-hidden="true">&#8942;&#8942;</span>' +
                     '<span class="mini-title">Ticket Menu</span>' +
-                    '<span class="ticket-id-badge">' + escapeHtml(sessionTicketId) + '</span>' +
+                    '<span class="ticket-id-badge" title="Click to copy Ticket ID">' + escapeHtml(sessionTicketId) + '</span>' +
                     '<span class="mini-owner-pill" hidden></span>' +
                 '</div>' +
                 '<div class="mini-actions">' +
@@ -20092,12 +20499,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                             '<button type="button" class="tools-menu-item" data-tool-act="history"><span>Recent History / Import JSON</span><span class="tools-menu-meta">Restore</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="open-report"><span>Open Chart.js Report</span><span class="tools-menu-meta">&#8599;</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="copy-id"><span>Copy Ticket ID</span><span class="tools-menu-meta">' + escapeHtml(sessionTicketId) + '</span></button>' +
+                            '<button type="button" class="tools-menu-item" data-tool-act="copy-summary"><span>Copy Ticket Summary</span><span class="tools-menu-meta">Text</span></button>' +
                             '<div class="tools-menu-sep"></div>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="toggle-nocust"><span>Customer Copy</span><span class="tools-menu-meta tools-nocust-meta">' + (getDisableCustomerCopyPref() ? 'Disabled' : 'On (2-Half)') + '</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="toggle-sync"><span>DOM Sync Mode</span><span class="tools-menu-meta tools-sync-meta">' + (syncEngineMode === 'optimized' ? 'Optimized' : 'Legacy') + '</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="reset-crm"><span>Reset Edits to CRM</span><span class="tools-menu-meta">&#8635;</span></button>' +
                             '<div class="tools-menu-sep"></div>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="theme-editor"><span>Theme Editor</span><span class="tools-menu-meta">Alt+Shift+E</span></button>' +
+                            '<button type="button" class="tools-menu-item" data-tool-act="shortcuts"><span>Keyboard Shortcuts</span><span class="tools-menu-meta">Alt+Shift+H</span></button>' +
+                            '<button type="button" class="tools-menu-item" data-tool-act="reset-positions"><span>Reset Menu Positions</span><span class="tools-menu-meta">Layout</span></button>' +
                             '<button type="button" class="tools-menu-item" data-tool-act="changelog"><span>What\u2019s New</span><span class="tools-menu-meta">' + escapeHtml(getScriptVersionLabel()) + '</span></button>' +
                         '</div>' +
                     '</div>' +
@@ -20393,7 +20803,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         miniBar.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
-            if (e.target && e.target.closest && e.target.closest('.mini-actions, button')) return;
+            if (e.target && e.target.closest && e.target.closest('.mini-actions, button, .ticket-id-badge')) return;
             dragState = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, origLeft: menuPos.left, origTop: menuPos.top, moved: false };
             miniBar.classList.add('dragging');
             try { miniBar.setPointerCapture(e.pointerId); } catch (_) {}
@@ -20424,6 +20834,41 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             applyWrapperPos(DEFAULT_MENU_POS);
             saveMenuPos(menuPos);
         });
+
+        const copyCurrentTicketId = () => {
+            const idText = isStockMode() && stockCtrl ? stockCtrl.getSummaryInfo().ticketId : sessionTicketId;
+            copyPlainText(idText).then((ok) => {
+                if (badgeEl && ok) {
+                    const prev = badgeEl.textContent;
+                    badgeEl.textContent = 'Copied!';
+                    setTimeout(() => { if (badgeEl.isConnected && badgeEl.textContent === 'Copied!') badgeEl.textContent = prev; }, 1100);
+                }
+                showNotice(ok ? 'Ticket ID Copied' : 'Ticket ID', ok ? idText + ' copied to clipboard.' : idText);
+            });
+        };
+        const copyCurrentTicketSummary = () => {
+            const d = currentData();
+            const parts = [];
+            if (d.ticketId) parts.push('Ticket: ' + d.ticketId);
+            if (d.customer) parts.push('Customer: ' + d.customer);
+            if (d.phone) parts.push('Phone: ' + d.phone);
+            if (d.branch) parts.push('Branch: ' + d.branch);
+            if (d.device) parts.push('Device: ' + d.device);
+            if (d.serial) parts.push('Serial: ' + d.serial);
+            if (d.subject) parts.push('Subject: ' + d.subject);
+            if (d.techAssigned) parts.push('Tech: ' + d.techAssigned);
+            if (d.price) parts.push('Total: ' + d.price);
+            const summaryText = parts.join('\n') || ('Ticket: ' + sessionTicketId);
+            copyPlainText(summaryText).then((ok) => {
+                showNotice(ok ? 'Summary Copied' : 'Ticket Summary', ok ? 'Copied ' + (d.ticketId || sessionTicketId) + ' summary to clipboard.' : summaryText);
+            });
+        };
+        if (badgeEl) {
+            badgeEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                copyCurrentTicketId();
+            });
+        }
 
         box.querySelector('.mini-info').addEventListener('click', () => {
             if (performance.now() < suppressClickUntil) return;
@@ -20563,6 +21008,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     resetEditsToCrm();
                 } else if (act === 'theme-editor') {
                     if (typeof window.__WIZZ_THEME_OPEN_EDITOR__ === 'function') window.__WIZZ_THEME_OPEN_EDITOR__();
+                } else if (act === 'copy-summary') {
+                    copyCurrentTicketSummary();
+                } else if (act === 'shortcuts') {
+                    showShortcutsModal();
+                } else if (act === 'reset-positions') {
+                    resetAllMenuPositions();
                 } else if (act === 'changelog') {
                     showChangelog({ manual: true });
                 }
@@ -22780,7 +23231,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const onLiveCrmEvent = (e) => {
             if (syncEngineMode === 'optimized' && e && e.target && e.target.closest) {
-                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) {
+                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) {
                     return;
                 }
             }
@@ -22791,9 +23242,26 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (initialDialogEl) bindDialogObserver(initialDialogEl);
         liveSyncInterval = setInterval(() => syncFromLiveCrm(false), syncEngineMode === 'optimized' ? 2500 : 250);
 
+        let resetArmTimer = 0;
         if (resetBtn) {
             resetBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                if (!resetArmTimer) {
+                    resetBtn.textContent = 'Confirm?';
+                    resetBtn.title = 'Click again within 3 seconds to reset edits back to CRM values';
+                    resetArmTimer = setTimeout(() => {
+                        resetArmTimer = 0;
+                        if (resetBtn.isConnected) {
+                            resetBtn.textContent = 'Reset';
+                            resetBtn.title = 'Reset manual edits to CRM values';
+                        }
+                    }, 3000);
+                    return;
+                }
+                clearTimeout(resetArmTimer);
+                resetArmTimer = 0;
+                resetBtn.textContent = 'Reset';
+                resetBtn.title = 'Reset manual edits to CRM values';
                 resetEditsToCrm();
             });
         }
@@ -23691,6 +24159,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (autoscalePopupApi) autoscalePopupApi.reclamp();
         };
         const onWindowKeydown = (e) => {
+            if (e && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !box.classList.contains('collapsed') && !isStockMode()) {
+                if (e.key === '1') { e.preventDefault(); setActiveMenuTab('details'); return; }
+                if (e.key === '2') { e.preventDefault(); setActiveMenuTab('parts'); return; }
+                if (e.key === '3') { e.preventDefault(); setActiveMenuTab('sign'); return; }
+            }
             if (e.key !== 'Escape') return;
             if (toolsDropdownMenu && !toolsDropdownMenu.hidden) { closeToolsDropdown(); return; }
             if (historyModalEl && !historyModalEl.hidden) { historyModalEl.hidden = true; return; }
@@ -23711,9 +24184,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             syncNow: (forceReset = false) => syncFromLiveCrm(forceReset),
             setSyncMode: (mode) => applySyncEngineMode(mode),
             refreshNoCustUi,
+            copyId: copyCurrentTicketId,
+            copySummary: copyCurrentTicketSummary,
+            openHistory: () => openHistoryModal(),
+            setTab: (tab) => { if (!isStockMode()) { setExpanded(true); setActiveMenuTab(tab); } },
+            resetPosition: () => { applyWrapperPos(DEFAULT_MENU_POS); saveMenuPos(menuPos); },
             cleanup: () => {
                 perfDiagnosticsOpen = false;
                 try { flushTicketDraft(); } catch (_) {}
+                if (resetArmTimer) { clearTimeout(resetArmTimer); resetArmTimer = 0; }
                 if (draftSaveTimer) { clearTimeout(draftSaveTimer); draftSaveTimer = null; }
                 if (autoLogTimer) { clearTimeout(autoLogTimer); autoLogTimer = null; }
                 if (activeSendAbort) { try { activeSendAbort.abort(); } catch (_) {} }
@@ -23901,6 +24380,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (transferPopoutSession && typeof transferPopoutSession.toggle === 'function') {
                 transferPopoutSession.toggle();
             }
+        } else if (k === 'h' || e.code === 'KeyH') {
+            e.preventDefault();
+            showShortcutsModal();
         }
     };
     const onStorageSync = (e) => {
@@ -23947,12 +24429,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     };
     const onPopOrHash = () => setTimeout(onNavRefresh, 50);
     const onDocChange = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
         watchTicketForm();
     };
     let clickWatchTimer = null;
     const onDocClick = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
         if (clickWatchTimer) clearTimeout(clickWatchTimer);
         clickWatchTimer = setTimeout(() => {
             clickWatchTimer = null;
@@ -24002,7 +24484,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 let relevant = false;
                 for (const m of mutations) {
                     if (isQolAvatarNode(m.target)) continue;
-                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) continue;
+                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) continue;
                     if (m.target === document.documentElement) { relevant = true; break; }
                     if (m.type === 'attributes' && m.target && m.target.tagName === 'DIALOG') { relevant = true; break; }
                     if (m.type === 'childList') {
@@ -24037,8 +24519,18 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     window.__WIZZ_SHOW_CHANGELOG__ = () => showChangelog({ manual: true });
+    window.__WIZZ_SHOW_SHORTCUTS__ = () => showShortcutsModal();
+    window.__WIZZ_HELPER_ACTIONS__ = {
+        toggleTransfer: () => { ensureTransferPopout(); if (transferPopoutSession && transferPopoutSession.toggle) transferPopoutSession.toggle(); },
+        toggleBuild: () => { ensureBuildPopout(); if (buildPopoutSession && buildPopoutSession.toggle) buildPopoutSession.toggle(); },
+        copySummary: () => { if (createSession && createSession.copySummary) createSession.copySummary(); else showNotice('No Ticket Open', 'Open a CRM customer ticket first to copy its summary.'); },
+        openHistory: () => { if (createSession && createSession.openHistory) createSession.openHistory(); else showNotice('No Ticket Open', 'Open a CRM customer ticket first to view Recent History.'); },
+        resetPositions: () => resetAllMenuPositions(),
+    };
     if (typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Open Update Changelog', () => showChangelog({ manual: true }));
+        GM_registerMenuCommand('Keyboard Shortcuts (Alt+Shift+H)', () => showShortcutsModal());
+        GM_registerMenuCommand('Reset All Menu Positions', () => resetAllMenuPositions());
     }
     scheduleAutoChangelog();
 
@@ -24059,7 +24551,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         closeBuildPopout();
         closeNotice();
         closeChangelog(false);
-        ['tm-create-wrapper', 'tm-transfer-wrapper', 'tm-build-wrapper', 'tm-autoscale-wrapper', 'tm-notice-wrapper', 'tm-changelog-wrapper', 'tm-barcode-scan-wrapper', 'tm-barcode-gen-wrapper', 'tm-charge-warn-wrapper'].forEach((id) => {
+        closeShortcutsModal();
+        ['tm-create-wrapper', 'tm-transfer-wrapper', 'tm-build-wrapper', 'tm-autoscale-wrapper', 'tm-notice-wrapper', 'tm-changelog-wrapper', 'tm-shortcuts-wrapper', 'tm-barcode-scan-wrapper', 'tm-barcode-gen-wrapper', 'tm-charge-warn-wrapper'].forEach((id) => {
             document.querySelectorAll('#' + id).forEach((el) => { try { el.remove(); } catch (_) {} });
         });
         if (outerPollTimer) clearInterval(outerPollTimer);
@@ -24084,6 +24577,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         document.removeEventListener('change', onDocChange, true);
         document.removeEventListener('click', onDocClick, true);
         delete window.__WIZZ_SHOW_CHANGELOG__;
+        delete window.__WIZZ_SHOW_SHORTCUTS__;
+        delete window.__WIZZ_HELPER_ACTIONS__;
         delete window.__WIZZ_HELPER_DESTROY__;
         if (typeof window.__WIZZ_THEME_DESTROY__ === 'function') {
             try { window.__WIZZ_THEME_DESTROY__(); } catch (_) {}
