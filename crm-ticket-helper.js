@@ -31,18 +31,13 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
--Introducing Themes to the ticket system
--Bug fixes: Fixed Not Updating On the userscript end
--Fixed an issue where the ui wont load
 
-
-
+Introducing the themes systems and live updates.
     
 v4.41 - Real-Time Update Notifications & Direct Update Flow
 - Added tab-focus & visibility triggers and 25-second live polling with cache-busting so GitHub commits notify immediately without having to refresh
 - Permanently anchored update popups to the page body with Top Layer Popover support so notifications stay visible and are never destroyed when CRM dialogs close
 - Streamlined Update Now with automatic clipboard copy, raw source link, and 1-click Refresh Page action
-- 
 
 v4.40 - Commit Notifications, Update Now & 6-Hour Snooze
 - Pops up a themed notification whenever a new commit is pushed to HerobrinePE/ticket-tool- (showing the author, commit summary, and new release notes or commit bullets)
@@ -14546,6 +14541,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     color: var(--th-muted, #d4d4d8);
                     line-height: 1.45;
                 }
+                .up-disclaimer {
+                    font-size: 11px;
+                    color: var(--th-muted, #a1a1aa);
+                    line-height: 1.4;
+                    padding: 6px 9px;
+                    border-radius: 6px;
+                    background: var(--th-surface, rgba(255, 255, 255, 0.04));
+                    border: 1px dashed var(--th-line, rgba(255, 255, 255, 0.14));
+                }
                 .up-tip {
                     margin: 0;
                     padding: 8px 10px;
@@ -14721,11 +14725,16 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     body.appendChild(sameNote);
                 }
 
+                const disclaimer = document.createElement('p');
+                disclaimer.className = 'up-note up-disclaimer';
+                disclaimer.textContent = 'Disclaimer: Tampermonkey takes up to 6 hours to automatically update the script in the background. To get the update now, use the Update Now options below.';
+                body.appendChild(disclaimer);
+
                 afterUpdateBox = document.createElement('div');
                 afterUpdateBox.className = 'up-tip';
                 afterUpdateBox.hidden = true;
                 const tipText = document.createElement('span');
-                tipText.textContent = 'Code copied to clipboard! In Tampermonkey: click Tampermonkey icon \u2192 Check for userscript updates (or paste copied code), then click Refresh Page:';
+                tipText.textContent = 'Code copied to clipboard! Disclaimer: Tampermonkey takes up to 6 hours to automatically update the script. To update right now: click the Tampermonkey icon \u2192 Check for userscript updates (or paste the copied code), then click Refresh Page:';
                 const tipRow = document.createElement('div');
                 tipRow.className = 'up-tip-row';
 
@@ -14824,6 +14833,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 updateLink.target = '_blank';
                 updateLink.rel = 'noopener noreferrer';
                 updateLink.textContent = 'Update Now';
+                updateLink.title = 'Tampermonkey takes up to 6 hours to automatically update. Click to update now or copy code.';
                 updateLink.addEventListener('click', async () => {
                     clickedUpdate = true;
                     const targetSha = commit.sha || '';
