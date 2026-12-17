@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.48
+// @version      4.49
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -32,6 +32,11 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+
+v4.49 - Signer Disclaimer Popup Sync & Status
+- Syncs the ticket's selected Repair Service Disclaimers (titles, descriptions, and full bullet points) straight to the phone signature bridge whenever a ticket loads, updates, restores, or resets, or whenever you check/uncheck a disclaimer
+- Works with updated sign.mjs / wizz-sign-bridge.mjs (V17) to automatically pop up the selected disclaimers on the phone signer so the customer must accept them before signing
+- Shows live disclaimer acceptance status (Pending / Accepted) in the Sign & Send panel and alerts if an older signer bridge is still running
 
 v4.48 - Themes Off by Default & One-Time Theme Hint
 - Changed themes to stay off by default unless you turn them on (existing saved preferences stay intact and the CRM's native theme is left untouched on startup)
@@ -14669,7 +14674,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.48';
+        return (parsed[0] && parsed[0].version) || 'v4.49';
     }
 
     function hashChangelogText(str) {
@@ -22352,6 +22357,21 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             .sig-slot-state { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--th-muted); }
             .sig-slot-card.is-signed .sig-slot-state { color: #34d399; }
             .sig-retry-btn { padding: 3px 7px; font-size: 10.5px; }
+            .sig-disclaimer-state {
+                font-size: 11px;
+                font-weight: 500;
+                padding: 5px 8px;
+                border-radius: 6px;
+                border: 1px solid rgba(251, 191, 36, 0.35);
+                background: rgba(251, 191, 36, 0.08);
+                color: #fde68a;
+            }
+            .sig-disclaimer-state.accepted {
+                border-color: rgba(52, 211, 153, 0.45);
+                background: rgba(16, 185, 129, 0.08);
+                color: #6ee7b7;
+            }
+            .sig-disclaimer-state[hidden] { display: none; }
 
             .sig-bridge-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
             .sig-port-input {
@@ -22983,6 +23003,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                             '<span class="panel-meta sig-bridge-status">Connecting :' + DEFAULT_BRIDGE_PORT + '...</span>' +
                         '</div>' +
                         '<div class="sig-slots-grid"></div>' +
+                        '<div class="sig-disclaimer-state" hidden></div>' +
                         '<div class="sig-bridge-controls">' +
                             '<input type="text" inputmode="numeric" class="sig-port-input" value="' + DEFAULT_BRIDGE_PORT + '" placeholder="Port" />' +
                             '<button type="button" data-sig-act="connect">Disconnect</button>' +
@@ -23552,6 +23573,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             flushTicketDraft();
             refreshCategoryUi();
             refreshSummaryStrip();
+            scheduleTicketAutoSync(true);
             if (historyModalEl) historyModalEl.hidden = true;
             showNotice('Record Restored', 'Loaded ' + (rec.ticketId || rec.customer || 'entry') + ' into active form.');
         }
@@ -24845,6 +24867,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         // --- 9E. Phone Signature Bridge & Chat Send
         let capturedSignatures = {};
         let capturedSignatureMeta = {};
+        let bridgeDisclaimerAcceptance = null;
+        let bridgeSupportsDisclaimers = false;
         let connectedBridgePort = '';
         let preferredBridgeHost = 'localhost';
         let bridgeSocket = null;
@@ -24870,6 +24894,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const sigStatusEl = box.querySelector('.sig-bridge-status');
         const sigSlotsGridEl = box.querySelector('.sig-slots-grid');
+        const sigDisclaimerStateEl = box.querySelector('.sig-disclaimer-state');
         const sigPortInput = box.querySelector('.sig-port-input');
         const sigConnectBtn = box.querySelector('[data-sig-act="connect"]');
         const sigSyncBtn = box.querySelector('[data-sig-act="sync"]');
@@ -25047,6 +25072,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         let lastBridgeSigKey = '';
         let lastBridgeSlotsKey = '';
+        let lastBridgeDisclaimerKey = '';
         function renderSigBridgeUi() {
             const activeSlots = getActiveSignatureSlots(unifiedValues);
             const signedCount = activeSlots.filter((s) => Boolean(capturedSignatures[s])).length;
@@ -25071,6 +25097,42 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 });
             }
 
+            if (sigDisclaimerStateEl) {
+                const selectedDiscs = getSelectedDisclaimers(unifiedValues);
+                const discCount = selectedDiscs.length;
+                if (discCount === 0 || !connectedBridgePort || !bridgeWasReachable) {
+                    sigDisclaimerStateEl.hidden = true;
+                    sigDisclaimerStateEl.classList.remove('accepted');
+                } else {
+                    const selectedKeysSorted = selectedDiscs.map((d) => String(d.key || '')).sort().join(',');
+                    const acceptedKeysSorted = bridgeDisclaimerAcceptance && Array.isArray(bridgeDisclaimerAcceptance.keys)
+                        ? bridgeDisclaimerAcceptance.keys.map((k) => String(k || '')).sort().join(',')
+                        : '';
+                    const isAccepted = Boolean(
+                        bridgeDisclaimerAcceptance &&
+                        bridgeDisclaimerAcceptance.accepted === true &&
+                        String(bridgeDisclaimerAcceptance.ticketId || '') === String(sessionTicketId || '') &&
+                        Number(bridgeDisclaimerAcceptance.count || 0) === discCount &&
+                        acceptedKeysSorted === selectedKeysSorted
+                    );
+                    const noun = discCount === 1 ? 'disclaimer' : 'disclaimers';
+                    let nextText = '';
+                    if (isAccepted) {
+                        const when = bridgeDisclaimerAcceptance.acceptedAt
+                            ? ' at ' + new Date(bridgeDisclaimerAcceptance.acceptedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                            : '';
+                        nextText = '✓ Customer accepted ' + discCount + ' ' + noun + when;
+                    } else if (!bridgeSupportsDisclaimers) {
+                        nextText = '⚠ Update & restart node sign.mjs (V17) to require disclaimer acceptance on phone.';
+                    } else {
+                        nextText = '⚠ Waiting for customer to accept ' + discCount + ' ' + noun + ' on signer before signing.';
+                    }
+                    sigDisclaimerStateEl.hidden = false;
+                    sigDisclaimerStateEl.classList.toggle('accepted', isAccepted);
+                    if (sigDisclaimerStateEl.textContent !== nextText) sigDisclaimerStateEl.textContent = nextText;
+                }
+            }
+
             if (sigStatusEl && connectedBridgePort && bridgeWasReachable) {
                 const statusText = 'Connected :' + connectedBridgePort + ' · ' + signedCount + '/' + activeSlots.length + ' signed';
                 if (sigStatusEl.textContent !== statusText) sigStatusEl.textContent = statusText;
@@ -25086,7 +25148,23 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
 
         function applyBridgeState(payload) {
-            if (payload && payload.signatures && typeof payload.signatures === 'object') {
+            if (!payload || typeof payload !== 'object') return;
+            let shouldRender = false;
+            if (Object.prototype.hasOwnProperty.call(payload, 'disclaimerAcceptance')) {
+                bridgeSupportsDisclaimers = true;
+                const acc = payload.disclaimerAcceptance && typeof payload.disclaimerAcceptance === 'object'
+                    ? payload.disclaimerAcceptance
+                    : null;
+                const nextDiscKey = acc
+                    ? [acc.accepted ? '1' : '0', acc.hash || '', acc.ticketId || '', acc.acceptedAt || '', Array.isArray(acc.keys) ? acc.keys.join(',') : ''].join('|')
+                    : 'none';
+                if (nextDiscKey !== lastBridgeDisclaimerKey) {
+                    lastBridgeDisclaimerKey = nextDiscKey;
+                    bridgeDisclaimerAcceptance = acc;
+                    shouldRender = true;
+                }
+            }
+            if (payload.signatures && typeof payload.signatures === 'object') {
                 const next = {};
                 const nextMeta = {};
                 const keyParts = [];
@@ -25099,21 +25177,26 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     }
                 });
                 const nextSigKey = keyParts.sort().join('|');
-                if (nextSigKey === lastBridgeSigKey) {
-                    if (sigStatusEl && connectedBridgePort && bridgeWasReachable && !sigStatusEl.classList.contains('ok')) {
-                        renderSigBridgeUi();
-                    }
-                    return;
+                if (nextSigKey !== lastBridgeSigKey) {
+                    lastBridgeSigKey = nextSigKey;
+                    capturedSignatures = next;
+                    capturedSignatureMeta = nextMeta;
+                    shouldRender = true;
                 }
-                lastBridgeSigKey = nextSigKey;
-                capturedSignatures = next;
-                capturedSignatureMeta = nextMeta;
+            }
+            if (shouldRender || (sigStatusEl && connectedBridgePort && bridgeWasReachable && !sigStatusEl.classList.contains('ok'))) {
                 renderSigBridgeUi();
             }
         }
 
         function buildTicketBridgePayload() {
             const d = currentData();
+            const disclaimers = getSelectedDisclaimers(d).map((item) => ({
+                key: String(item.key || ''),
+                title: String(item.title || ''),
+                description: String(item.description || ''),
+                points: Array.isArray(item.points) ? item.points.map((p) => String(p || '')).filter(Boolean) : [],
+            }));
             return {
                 ticketId: d.ticketId,
                 customer: d.customer,
@@ -25125,6 +25208,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 sentToTechnician: d.sentToTechnician,
                 price: d.price,
                 showAtt: !d.hideAttBox,
+                disclaimers,
             };
         }
 
@@ -25140,7 +25224,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 .then((resp) => {
                     lastSyncedPayloadJson = payloadJson;
                     bridgeWasReachable = true;
-                    if (resp && resp.signatures) applyBridgeState(resp);
+                    if (resp) applyBridgeState(resp);
                     return true;
                 })
                 .catch(() => false);
@@ -25158,6 +25242,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         function disconnectBridge() {
             connectedBridgePort = '';
             bridgeWasReachable = false;
+            bridgeDisclaimerAcceptance = null;
+            bridgeSupportsDisclaimers = false;
+            lastBridgeDisclaimerKey = '';
             lastSyncedPayloadJson = '';
             if (autoSyncTimer) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
             if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
@@ -25595,7 +25682,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
 
             if ((ticketSwitched || categoryUpdated) && typeof fieldsEl._refreshDisclaimerOptions === 'function') {
+                const prevDiscKey = JSON.stringify(Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : []);
                 fieldsEl._refreshDisclaimerOptions(!userEditedKeys.has('disclaimers'));
+                const nextDiscKey = JSON.stringify(Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : []);
+                if (prevDiscKey !== nextDiscKey) ticketChanged = true;
             }
 
             if (chargeUiDirty && !isStockMode()) {
@@ -25660,6 +25750,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (fieldsEl && typeof fieldsEl._refreshEquipmentEditor === 'function') fieldsEl._refreshEquipmentEditor();
             refreshCategoryUi();
             renderSendBarState();
+            renderSigBridgeUi();
+            scheduleTicketAutoSync(false);
             showNotice('Reset Complete', 'Cleared saved edits and synced fields back to CRM values.');
         }
 
@@ -25728,9 +25820,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             retryAllBtn.addEventListener('click', () => {
                 capturedSignatures = {};
                 capturedSignatureMeta = {};
+                bridgeDisclaimerAcceptance = null;
+                lastBridgeDisclaimerKey = 'none';
                 renderSigBridgeUi();
                 renderSignatureViewerModal();
-                if (connectedBridgePort) bridgeHttpWithFallback('POST', '/api/signature/clear', {}).catch(() => {});
+                if (connectedBridgePort) {
+                    bridgeHttpWithFallback('POST', '/api/signature/clear', {})
+                        .then((resp) => { if (resp) applyBridgeState(resp); })
+                        .catch(() => {});
+                }
                 showNotice('Retry All', 'Cleared all signature slots for re-capture.');
             });
         }
@@ -25738,7 +25836,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             sigClearBtn.addEventListener('click', () => {
                 if (!connectedBridgePort) return;
                 bridgeHttpWithFallback('POST', '/api/signature/clear', {})
-                    .then(() => { capturedSignatures = {}; capturedSignatureMeta = {}; renderSigBridgeUi(); })
+                    .then((resp) => {
+                        capturedSignatures = {};
+                        capturedSignatureMeta = {};
+                        bridgeDisclaimerAcceptance = null;
+                        lastBridgeDisclaimerKey = 'none';
+                        if (resp) applyBridgeState(resp);
+                        renderSigBridgeUi();
+                    })
                     .catch(() => {});
             });
         }
@@ -26183,6 +26288,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         syncDropdownCheckboxesFromValues(false);
                         updateConfirmText();
                         flushTicketDraft();
+                        renderSigBridgeUi();
+                        scheduleTicketAutoSync(true);
                     });
                     const textWrap = document.createElement('div');
                     const titleText = guardShowAll && disc.categories && disc.categories[0]
@@ -26209,8 +26316,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (['device', 'serial', 'category', 'accessories'].includes(editedKey) && !userEditedKeys.has('equipmentItems')) {
                 if (typeof fieldsEl._refreshEquipmentEditor === 'function') fieldsEl._refreshEquipmentEditor();
             }
-            if (['toBranch', 'sentToTechnician', 'hideAttBox'].includes(editedKey)) {
-                printedTickets.delete(sessionTicketId);
+            if (['toBranch', 'sentToTechnician', 'hideAttBox', 'disclaimers'].includes(editedKey)) {
+                if (editedKey !== 'disclaimers') printedTickets.delete(sessionTicketId);
                 renderSigBridgeUi();
             }
             refreshSummaryStrip();
@@ -26219,7 +26326,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (typeof fieldsEl._updateTransferStatus === 'function') fieldsEl._updateTransferStatus();
             if (editedKey === 'disclaimers' || editedKey === 'equipmentItems') flushTicketDraft();
             else persistTicketDraft();
-            scheduleTicketAutoSync(false);
+            scheduleTicketAutoSync(editedKey === 'disclaimers');
             scheduleAutoJsonRecord(hasRealSessionId ? 'auto-saved' : 'created', 850);
         });
         rebuildFieldInputMap();
