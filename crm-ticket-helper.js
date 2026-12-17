@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.46
+// @version      4.48
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -33,12 +33,20 @@
     // ============================================================
     const UPDATE_LOG = `
 
-    -Fixed Ui Bugs
-    
+v4.48 - Themes Off by Default & One-Time Theme Hint
+- Changed themes to stay off by default unless you turn them on (existing saved preferences stay intact and the CRM's native theme is left untouched on startup)
+- Added a small one-time 5-second popup right next to the themes menu pointing out where to turn themes on or customize them (automatically dodges active notices and dismisses on click)
+
+v4.47 - 30-Second Popup Duration & Welcome Back Message
+- Set popup bubbles (update notifications, quick notices, and the welcome bubble) to a 30-second duration with a synced countdown bar and pause-on-hover/focus
+- Update popups pause while confirming or completing an update and won't repeatedly re-open in the same tab after auto-closing until a new commit arrives or you reload or check manually
+- Added a themed Welcome Back message for new CRM sessions using your sidebar profile name, role, and avatar photo (with automatic initials fallback)
+
 v4.45 - Reliable Git Commit Detection & Copy-Paste Disclaimer
 - Fixed Git commit detection so new commits on HerobrinePE/ticket-tool- are detected immediately via GitHub’s Atom commit feed (bypasses the 60/hr API rate limit) with REST API and raw hash fallbacks
 - Fixed raw-file fallback detection and cross-tab coordination so commits are still caught even when @version is unchanged or multiple CRM tabs are open
 - Added a clear disclaimer on both the Update Available popup and confirmation dialog explaining that Update Now requires manually copying and pasting the updated script into Tampermonkey
+-Fixed Ui Bugs
 
 v4.42 - Agreement Confirmation for Updates & Live Commit Detection
 - Added an agreement confirmation popup when clicking Update Now with Tampermonkey's 6-hour background update disclaimer before copying code to clipboard
@@ -138,6 +146,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const MENU_GLASS_KEY = 'menuGlass';
     const BACKDROPS_KEY = 'elementBackdrops';
     const MODE_KEY = 'modeThemes';
+    const THEME_HINT_SEEN_KEY = 'themeMenuHintSeen';
+    const THEME_HINT_LS_KEY = 'tm_wizz_theme_menu_hint_seen_v1';
 
     const STRIP_ID = 'tm-accent-strip';
     const STYLE_TAG_ID = 'tm-theme-polish-css';
@@ -147,6 +157,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const TOGGLE_INTENT_MS = 1500;
     const THEME_ATTR = 'data-wizz-theme';
     const UI_ID = 'tm-theme-ui';
+    const HINT_ID = 'tm-theme-hint';
+    const THEME_HINT_MS = 5000;
     const BUTTON_ID = 'tm-theme-toggle-btn';
     const SHORTCUT_HINT = 'Alt+Shift+D';
     const MAX_FAVORITES = 12;
@@ -154,6 +166,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const MAX_IMAGE_CHARS = 4000000;
     const WCAG_AA = 4.5;
 
+    const DEFAULT_ENABLED = false;
     const DEFAULT_ACCENT = { h: 45, s: 100, l: 73 };
     const DEFAULT_BG_DIM = 45;
     const DEFAULT_PANEL_OPACITY = 75;
@@ -1294,7 +1307,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         return current;
     }
 
-    let enabled = Boolean(load(STORAGE_KEY, true));
+    let enabled = Boolean(load(STORAGE_KEY, DEFAULT_ENABLED));
     let accent = loadAccent();
     let surfaceStyle = normalizeSurface(load(SURFACE_KEY, DEFAULT_SURFACE));
     let favorites = normalizeFavorites(load(FAVORITES_KEY, []));
@@ -1341,7 +1354,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (!node) return false;
         const ui = document.getElementById(UI_ID);
         if (ui && ui.contains(node)) return true;
-        return Boolean(node.closest && node.closest('[data-tm-physics], #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
+        return Boolean(node.closest && node.closest('[data-tm-physics], #' + HINT_ID + ', #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
     };
 
     const isQolAvatarNode = (el) => {
@@ -1651,7 +1664,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const popupExcludeSel = POPUP_SELECTORS.map((s) => `:not(${s}):not(${s} *)`).join('');
         const surfaceExcludeSel = [...STAFF_MENU_SELECTORS, ...PANEL_SELECTORS, '.topbar'].map((s) => `:not(${s})`).join('');
-        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-update-check-wrapper):not(#tm-update-check-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
+        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${HINT_ID}):not(#${HINT_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-update-check-wrapper):not(#tm-update-check-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
         const gradSyncCss = gradActive ? [
             `html[data-wz-active="1"][data-wz-grad="1"] { background-image: var(--wz-grad-img, none) !important; background-size: 100% 100% !important; background-position: 0 0 !important; background-repeat: no-repeat !important; background-attachment: fixed !important; background-color: var(--wz-solid, #1c1c1c) !important; min-height: 100% !important; }`,
             `html[data-wz-active="1"][data-wz-grad="1"] > body { background-color: transparent !important; background-image: none !important; min-height: 100vh !important; }`,
@@ -2393,19 +2406,22 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 forEachMatch(rule.selectors, (el) => applyRuleToEl(rule, el));
             }
         } else if (applied !== false) {
+            const wasApplied = applied === true;
             applied = false;
-            applyingRootAttrs = true;
-            try {
-                root.removeAttribute(THEME_ATTR);
-                clearProps(root, ROOT_VARS);
-            } finally {
-                applyingRootAttrs = false;
+            if (wasApplied) {
+                applyingRootAttrs = true;
+                try {
+                    root.removeAttribute(THEME_ATTR);
+                    clearProps(root, ROOT_VARS);
+                } finally {
+                    applyingRootAttrs = false;
+                }
+                if (document.body) clearProps(document.body, BODY_PROPS);
+                for (const rule of RULES) {
+                    forEachMatch(rule.selectors, (el) => clearProps(el, rule.props));
+                }
+                syncNativeToggles();
             }
-            if (document.body) clearProps(document.body, BODY_PROPS);
-            for (const rule of RULES) {
-                forEachMatch(rule.selectors, (el) => clearProps(el, rule.props));
-            }
-            syncNativeToggles();
         }
         applyBackground();
         stats.full += 1;
@@ -2418,7 +2434,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (next === enabled) return;
         enabled = next;
         if (!next) stopCycle();
-        if (persist) save(STORAGE_KEY, enabled);
+        if (persist) {
+            save(STORAGE_KEY, enabled);
+            dismissThemeHint(true);
+        }
         applyTheme();
         updateUi();
     }
@@ -3626,6 +3645,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     function openThemeEditorPopup() {
+        dismissThemeHint(true);
         const existing = document.getElementById(EDITOR_ID);
         if (existing) { closeThemeEditorPopup(); return; }
         if (!document.body) return;
@@ -7784,6 +7804,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (!ui) return;
         ui.style.right = '0px';
         ui.style.bottom = `${uiPos.bottom}px`;
+        positionThemeHint();
     }
 
     function placePanel() {}
@@ -7933,6 +7954,344 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         return btn;
     }
 
+    let themeHintEl = null;
+    let themeHintArrow = null;
+    let themeHintDelayTimer = 0;
+    let themeHintHideTimer = 0;
+    let themeHintRemoveTimer = 0;
+    let themeHintVisHandler = null;
+    let themeHintDismissing = false;
+
+    function hasSeenThemeHint() {
+        if (Boolean(load(THEME_HINT_SEEN_KEY, false))) return true;
+        try { return localStorage.getItem(THEME_HINT_LS_KEY) === '1'; } catch (_) { return false; }
+    }
+
+    function markThemeHintSeen() {
+        save(THEME_HINT_SEEN_KEY, true);
+        try { localStorage.setItem(THEME_HINT_LS_KEY, '1'); } catch (_) {}
+    }
+
+    function positionThemeHint() {
+        const hint = themeHintEl;
+        const arrow = themeHintArrow;
+        const ui = document.getElementById(UI_ID);
+        if (!hint || !arrow || !hint.isConnected || !ui) return false;
+
+        const uiRect = ui.getBoundingClientRect();
+        const hRect = hint.getBoundingClientRect();
+        if (uiRect.width <= 0 || uiRect.height <= 0 || hRect.width <= 0 || hRect.height <= 0) return false;
+
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const gap = 10;
+
+        let side = 'left';
+        let leftPos = uiRect.left - hRect.width - gap;
+        let topPos = clamp(uiRect.top + (uiRect.height - hRect.height) / 2, 8, Math.max(8, vh - hRect.height - 8));
+
+        const notice = document.getElementById('tm-notice-wrapper');
+        const nr = notice ? notice.getBoundingClientRect() : null;
+        const overlapsRect = (lx, ty, r) => Boolean(
+            r && r.width > 0 && r.height > 0 &&
+            lx < r.right + 6 && (lx + hRect.width) > r.left - 6 &&
+            ty < r.bottom + 6 && (ty + hRect.height) > r.top - 6
+        );
+
+        if (leftPos < 8 || overlapsRect(leftPos, topPos, nr)) {
+            const alignedLeft = clamp(vw - hRect.width - 8, 8, Math.max(8, vw - hRect.width - 8));
+            const anchorTop = (nr && overlapsRect(alignedLeft, uiRect.top - hRect.height - gap, nr))
+                ? Math.min(uiRect.top, nr.top)
+                : uiRect.top;
+            const aboveTop = anchorTop - hRect.height - gap;
+            if (aboveTop >= 8) {
+                side = 'top';
+                leftPos = alignedLeft;
+                topPos = aboveTop;
+            } else {
+                side = 'bottom';
+                leftPos = alignedLeft;
+                topPos = clamp(uiRect.bottom + gap, 8, Math.max(8, vh - hRect.height - 8));
+            }
+        }
+
+        hint.style.setProperty('left', `${Math.round(leftPos)}px`, 'important');
+        hint.style.setProperty('top', `${Math.round(topPos)}px`, 'important');
+        hint.style.setProperty('right', 'auto', 'important');
+        hint.style.setProperty('bottom', 'auto', 'important');
+
+        const handleCenterX = uiRect.left + Math.min(uiRect.width, 22) / 2;
+        if (side === 'left') {
+            style(arrow, {
+                right: '-5px',
+                left: 'auto',
+                bottom: 'auto',
+                top: `${Math.round(clamp(uiRect.top + uiRect.height / 2 - topPos - 4, 10, Math.max(10, hRect.height - 18)))}px`,
+                borderTop: `1px solid ${C.gold}`,
+                borderRight: `1px solid ${C.gold}`,
+                borderBottom: 'none',
+                borderLeft: 'none',
+            });
+        } else if (side === 'top') {
+            style(arrow, {
+                bottom: '-5px',
+                top: 'auto',
+                right: 'auto',
+                left: `${Math.round(clamp(handleCenterX - leftPos - 4, 12, Math.max(12, hRect.width - 18)))}px`,
+                borderRight: `1px solid ${C.gold}`,
+                borderBottom: `1px solid ${C.gold}`,
+                borderTop: 'none',
+                borderLeft: 'none',
+            });
+        } else {
+            style(arrow, {
+                top: '-5px',
+                bottom: 'auto',
+                right: 'auto',
+                left: `${Math.round(clamp(handleCenterX - leftPos - 4, 12, Math.max(12, hRect.width - 18)))}px`,
+                borderTop: `1px solid ${C.gold}`,
+                borderLeft: `1px solid ${C.gold}`,
+                borderRight: 'none',
+                borderBottom: 'none',
+            });
+        }
+        return true;
+    }
+
+    function dismissThemeHint(markSeen, immediate) {
+        if (markSeen) markThemeHintSeen();
+        if (themeHintDelayTimer) {
+            clearTimeout(themeHintDelayTimer);
+            themeHintDelayTimer = 0;
+        }
+        if (themeHintHideTimer) {
+            clearTimeout(themeHintHideTimer);
+            themeHintHideTimer = 0;
+        }
+        if (themeHintVisHandler) {
+            document.removeEventListener('visibilitychange', themeHintVisHandler);
+            themeHintVisHandler = null;
+        }
+        const el = themeHintEl;
+        if (!el) return;
+        const removeNow = () => {
+            if (themeHintRemoveTimer) {
+                clearTimeout(themeHintRemoveTimer);
+                themeHintRemoveTimer = 0;
+            }
+            if (themeHintEl === el) {
+                themeHintEl = null;
+                themeHintArrow = null;
+            }
+            themeHintDismissing = false;
+            window.removeEventListener('wizz-notice-layout', positionThemeHint);
+            try { if (typeof el.hidePopover === 'function') el.hidePopover(); } catch (_) {}
+            try { el.remove(); } catch (_) {}
+        };
+        if (immediate) {
+            removeNow();
+            return;
+        }
+        if (themeHintDismissing) return;
+        themeHintDismissing = true;
+        const anim = animate(el, [
+            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'scale(0.96)' },
+        ], { duration: 160, easing: EASE, fill: 'forwards' });
+        if (anim && typeof anim.addEventListener === 'function') {
+            anim.addEventListener('finish', removeNow, { once: true });
+            themeHintRemoveTimer = setTimeout(removeNow, 220);
+        } else {
+            removeNow();
+        }
+    }
+
+    function showThemeHint(options) {
+        const force = Boolean(options && options.force);
+        if (!force && hasSeenThemeHint()) return false;
+        if (!document.body || !document.getElementById(UI_ID)) return false;
+        if (!force && document.visibilityState === 'hidden') return false;
+
+        dismissThemeHint(false, true);
+        if (!force) markThemeHintSeen();
+
+        const hint = document.createElement('div');
+        hint.id = HINT_ID;
+        hint.setAttribute('role', 'status');
+        try { hint.setAttribute('popover', 'manual'); } catch (_) {}
+        style(hint, {
+            position: 'fixed',
+            margin: '0',
+            padding: '0',
+            border: 'none',
+            background: 'transparent',
+            overflow: 'visible',
+            zIndex: '2147483646',
+            pointerEvents: 'auto',
+            maxWidth: 'calc(100vw - 44px)',
+        });
+
+        const card = document.createElement('div');
+        style(card, {
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            minWidth: '170px',
+            maxWidth: '236px',
+            backgroundColor: C.menuModalBg,
+            backgroundImage: C.menuModalGrad,
+            backgroundSize: '100% 100%',
+            backdropFilter: C.menuBlur,
+            WebkitBackdropFilter: C.menuBlur,
+            border: `1px solid ${C.gold}`,
+            borderRadius: '10px',
+            boxShadow: C.popupShadow,
+            color: C.uiText,
+            font: '500 12px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif',
+            overflow: 'hidden',
+            cursor: 'pointer',
+        });
+
+        const row = document.createElement('div');
+        style(row, {
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '8px 10px 7px',
+        });
+
+        const textWrap = document.createElement('div');
+        const heading = document.createElement('div');
+        heading.textContent = enabled ? 'Theme menu' : 'Themes are off';
+        style(heading, {
+            fontWeight: '700',
+            fontSize: '12px',
+            color: C.uiText,
+            lineHeight: '1.25',
+        });
+        const sub = document.createElement('div');
+        sub.textContent = enabled ? 'Click here to customize your look' : 'Click here to turn on or customize';
+        style(sub, {
+            fontWeight: '400',
+            fontSize: '11px',
+            color: C.uiMuted,
+            marginTop: '2px',
+            lineHeight: '1.25',
+        });
+        textWrap.append(heading, sub);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = '\u00D7';
+        closeBtn.setAttribute('aria-label', 'Dismiss hint');
+        style(closeBtn, {
+            flex: 'none',
+            border: 'none',
+            background: 'transparent',
+            color: C.uiMuted,
+            fontSize: '15px',
+            lineHeight: '1',
+            padding: '0 2px',
+            margin: '-1px -2px 0 0',
+            cursor: 'pointer',
+        });
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dismissThemeHint(true);
+        });
+
+        row.append(textWrap, closeBtn);
+
+        const bar = document.createElement('div');
+        style(bar, {
+            width: '100%',
+            height: '2px',
+            backgroundColor: C.uiLine,
+            overflow: 'hidden',
+        });
+        const fill = document.createElement('div');
+        style(fill, {
+            width: '100%',
+            height: '100%',
+            backgroundColor: hslString(accent),
+            transformOrigin: 'left',
+        });
+        bar.appendChild(fill);
+        card.append(row, bar);
+
+        const arrow = document.createElement('div');
+        arrow.setAttribute('aria-hidden', 'true');
+        style(arrow, {
+            position: 'absolute',
+            width: '8px',
+            height: '8px',
+            backgroundColor: C.menuModalBg,
+            transform: 'rotate(45deg)',
+            pointerEvents: 'none',
+        });
+
+        card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dismissThemeHint(true);
+            if (!isDockOpen()) {
+                dockPinned = true;
+                save(DOCK_KEY, true);
+                updateDock();
+            }
+        });
+
+        hint.append(card, arrow);
+        document.body.appendChild(hint);
+        try { if (typeof hint.showPopover === 'function') hint.showPopover(); } catch (_) {}
+
+        themeHintEl = hint;
+        themeHintArrow = arrow;
+        themeHintDismissing = false;
+        window.addEventListener('wizz-notice-layout', positionThemeHint);
+        positionThemeHint();
+
+        animate(hint, [
+            { opacity: 0, transform: 'translateX(6px) scale(0.96)' },
+            { opacity: 1, transform: 'translateX(0) scale(1)' },
+        ], { duration: 200, easing: EASE });
+        animate(fill, [
+            { transform: 'scaleX(1)' },
+            { transform: 'scaleX(0)' },
+        ], { duration: THEME_HINT_MS, easing: 'linear', fill: 'forwards' });
+
+        themeHintHideTimer = setTimeout(() => {
+            themeHintHideTimer = 0;
+            dismissThemeHint(true);
+        }, THEME_HINT_MS);
+        return true;
+    }
+
+    function scheduleThemeHint() {
+        if (hasSeenThemeHint() || themeHintEl || themeHintDelayTimer || themeHintVisHandler) return;
+        const queue = () => {
+            if (hasSeenThemeHint() || themeHintEl) return;
+            if (document.visibilityState === 'hidden') {
+                themeHintVisHandler = () => {
+                    if (document.visibilityState === 'visible') {
+                        document.removeEventListener('visibilitychange', themeHintVisHandler);
+                        themeHintVisHandler = null;
+                        queue();
+                    }
+                };
+                document.addEventListener('visibilitychange', themeHintVisHandler);
+                return;
+            }
+            themeHintDelayTimer = setTimeout(() => {
+                themeHintDelayTimer = 0;
+                if (!showThemeHint({ force: false }) && !hasSeenThemeHint() && document.visibilityState === 'hidden') {
+                    queue();
+                }
+            }, 520);
+        };
+        queue();
+    }
+
     function ensureUi() {
         if (!document.body || document.getElementById(UI_ID)) return;
 
@@ -8006,6 +8365,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         handle.addEventListener('pointerenter', () => { handle.style.backgroundColor = C.uiHover; });
         handle.addEventListener('pointerleave', () => { handle.style.backgroundColor = 'transparent'; });
         handle.addEventListener('click', () => {
+            dismissThemeHint(true);
             const wasOpen = isDockOpen();
             dockPinned = !wasOpen;
             if (wasOpen) closePanel();
@@ -8047,6 +8407,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             { opacity: 0, transform: 'translateX(40px)' },
             { opacity: 1, transform: 'translateX(0)' },
         ], { duration: 480, easing: SPRING });
+        scheduleThemeHint();
     }
 
     // -------------------------------------------------------------- lifecycle
@@ -8269,6 +8630,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const onWindowResize = () => {
         uiPos = clampPos(uiPos);
         applyUiPosition();
+        positionThemeHint();
         if (refs.editorBody) {
             const narrow = window.innerWidth < 860;
             refs.editorBody.style.gridTemplateColumns = narrow ? 'minmax(0, 1fr)' : 'minmax(350px, 415px) minmax(0, 1fr)';
@@ -8320,7 +8682,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     window.__WIZZ_THEME_TOGGLE__ = toggle;
     window.__WIZZ_THEME_OPEN_PALETTE__ = openCommandPalette;
     window.__WIZZ_THEME_RANDOM_ACCENT__ = randomizeAccent;
+    window.__WIZZ_SHOW_THEME_HINT__ = () => showThemeHint({ force: true });
     window.__WIZZ_THEME_DESTROY__ = () => {
+        try { dismissThemeHint(false, true); } catch (_) {}
         try { stopCycle(); } catch (_) {}
         try { stopDiagnostics(); } catch (_) {}
         try { stopPhysics(); } catch (_) {}
@@ -8354,7 +8718,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         document.removeEventListener('paste', onPasteImg);
         window.removeEventListener('resize', onWindowResize);
         window.removeEventListener('keydown', onWindowKeydown);
-        [UI_ID, EDITOR_ID, PALETTE_ID, STRIP_ID, STYLE_TAG_ID].forEach((id) => {
+        [UI_ID, HINT_ID, EDITOR_ID, PALETTE_ID, STRIP_ID, STYLE_TAG_ID].forEach((id) => {
             const n = document.getElementById(id);
             if (n) n.remove();
         });
@@ -8376,6 +8740,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         delete window.__WIZZ_THEME_TOGGLE__;
         delete window.__WIZZ_THEME_OPEN_PALETTE__;
         delete window.__WIZZ_THEME_RANDOM_ACCENT__;
+        delete window.__WIZZ_SHOW_THEME_HINT__;
         delete window.__WIZZ_THEME_DESTROY__;
     };
 
@@ -8396,6 +8761,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     if (typeof GM_addValueChangeListener === 'function') {
         GM_addValueChangeListener(STORAGE_KEY, (_n, _old, value, remote) => {
             if (remote) setEnabled(Boolean(value), { persist: false });
+        });
+        GM_addValueChangeListener(THEME_HINT_SEEN_KEY, (_n, _old, value, remote) => {
+            if (remote && value) dismissThemeHint(false, true);
         });
         GM_addValueChangeListener(ACCENT_KEY, (_n, _old, value, remote) => {
             if (remote) setAccent(value, { persist: false });
@@ -8492,7 +8860,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     // ============================================================ SECTION 1: Config, Constants & Core Helpers
-    const NOTICE_MS = 10000;
+    const NOTICE_MS = 30000;
+    const WELCOME_BACK_SESSION_KEY = 'tm_wizz_welcome_back_v1';
     const DEFAULT_BRIDGE_PORT = '8787';
     const BRIDGE_PORT_KEY = 'tm_sig_bridge_port_v1';
     const SYNC_MODE_KEY = 'tm_wizz_sync_mode_v1';
@@ -10055,6 +10424,130 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const src = String(img.currentSrc || img.getAttribute('src') || '').trim();
         if (!src || (img.complete && img.naturalWidth === 0)) return '';
         return src;
+    }
+
+    function isSafeAvatarUrl(url) {
+        const val = String(url || '').trim();
+        if (!val) return false;
+        if (val.startsWith('//')) return false;
+        if (val.startsWith('/')) return true;
+        if (/^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(val)) return true;
+        try {
+            const parsed = new URL(val, window.location.origin);
+            return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function formatProfileRole(role) {
+        const clean = String(role || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return '';
+        if (clean === clean.toLowerCase()) {
+            return clean.replace(/\b([a-z])/g, (m, ch) => ch.toUpperCase());
+        }
+        return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }
+
+    function deriveInitialsFromName(name) {
+        const parts = String(name || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+        if (!parts.length) return '';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    }
+
+    function readTechProfileInfo() {
+        let profileEl = null;
+        try {
+            const candidates = document.querySelectorAll('.profile');
+            for (const cand of candidates) {
+                const nameNode = cand.querySelector('.profile-name');
+                const text = nameNode && !isQolAvatarNode(nameNode)
+                    ? String(nameNode.textContent || '').replace(/\s+/g, ' ').trim()
+                    : '';
+                if (!text) continue;
+                if (isVisibleTarget(cand)) {
+                    profileEl = cand;
+                    break;
+                }
+                if (!profileEl) profileEl = cand;
+            }
+        } catch (_) {}
+
+        let name = '';
+        if (profileEl) {
+            const nameNode = profileEl.querySelector('.profile-name');
+            if (nameNode && !isQolAvatarNode(nameNode)) {
+                name = String(nameNode.textContent || nameNode.innerText || '').replace(/\s+/g, ' ').trim();
+            }
+        }
+        if (!name) {
+            name = String(readTechName() || '').replace(/\s+/g, ' ').trim();
+            if (name && !profileEl) {
+                try {
+                    const nameNode = document.querySelector('.profile .profile-name');
+                    if (nameNode) profileEl = nameNode.closest('.profile');
+                } catch (_) {}
+            }
+        }
+        if (!name) return null;
+
+        let roleRaw = '';
+        const roleNode = profileEl
+            ? profileEl.querySelector('.profile-role')
+            : document.querySelector('.profile .profile-role');
+        if (roleNode && !isQolAvatarNode(roleNode)) {
+            roleRaw = String(roleNode.textContent || roleNode.innerText || '').replace(/\s+/g, ' ').trim();
+        }
+
+        const avatarEl = profileEl
+            ? profileEl.querySelector('.avatar.qol-avatar, .qol-avatar, .avatar')
+            : document.querySelector('.profile .avatar.qol-avatar, .profile .qol-avatar, .profile .avatar');
+
+        let initials = '';
+        if (avatarEl && avatarEl.childNodes) {
+            const directText = Array.from(avatarEl.childNodes)
+                .filter((n) => n && n.nodeType === 3)
+                .map((n) => n.textContent || '')
+                .join('')
+                .replace(/\s+/g, '')
+                .trim();
+            if (directText) initials = directText.slice(0, 3).toUpperCase();
+        }
+        if (!initials) initials = deriveInitialsFromName(name);
+
+        let avatarUrl = '';
+        if (avatarEl) {
+            const img = avatarEl.querySelector('img.qol-profile-image, img');
+            if (img) {
+                const candidate = String(img.currentSrc || img.getAttribute('src') || '').trim();
+                if (candidate && !(img.complete && img.naturalWidth === 0) && isSafeAvatarUrl(candidate)) {
+                    avatarUrl = candidate;
+                }
+            }
+        }
+        if (!avatarUrl) {
+            const fallbackUrl = readTechAvatarUrl();
+            if (fallbackUrl && isSafeAvatarUrl(fallbackUrl)) {
+                avatarUrl = fallbackUrl;
+            }
+        }
+
+        const avatarPending = Boolean(
+            avatarEl &&
+            avatarEl.hasAttribute('data-qol-avatar-support') &&
+            avatarEl.getAttribute('data-qol-photo-loaded') !== '1' &&
+            !avatarUrl
+        );
+
+        return {
+            name,
+            firstName: getFirstName(name) || name,
+            role: formatProfileRole(roleRaw),
+            initials,
+            avatarUrl,
+            avatarPending,
+        };
     }
 
     function readSelectText(dialog, propName, strictDialogOnly = false) {
@@ -13642,7 +14135,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             openPopover(noticeStackHost.wrapper, false);
             return noticeStackHost;
         }
-        const wrapper = makePopoverWrapper('tm-notice-wrapper', { bottom: '20px', right: '20px' });
+        const wrapper = makePopoverWrapper('tm-notice-wrapper', { bottom: '20px', right: '20px', top: 'auto', left: 'auto' });
         const shadow = wrapper.attachShadow({ mode: 'open' });
         const noticeCss = BASE_CSS + `
             .notice-stack {
@@ -13660,13 +14153,61 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
             .title { font-weight: 700; font-size: 13px; color: var(--th-accent-text, #f5c451); }
             .box.is-warn .title { color: #fbbf24; }
-            .close { border: none; background: transparent; color: var(--th-muted, #a1a1aa); font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 5px; }
+            .close { border: none; background: transparent; color: var(--th-muted, #a1a1aa); font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 5px; cursor: pointer; }
+            .close:hover { background: var(--th-hover, rgba(255, 255, 255, 0.08)); color: var(--th-text, #fff); }
             .msg { white-space: pre-wrap; word-break: break-word; color: var(--th-text, #e4e4e7); font-size: 12.5px; opacity: 0.94; }
+            .welcome-row { display: flex; align-items: flex-start; gap: 11px; }
+            .welcome-avatar {
+                position: relative;
+                width: 40px;
+                height: 40px;
+                flex: 0 0 40px;
+                border-radius: 50%;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: var(--th-surface, rgba(245, 196, 81, 0.14));
+                border: 1px solid var(--th-border, rgba(245, 196, 81, 0.45));
+                color: var(--th-accent-text, #f5c451);
+                font-size: 13px;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+                user-select: none;
+                margin-top: 1px;
+            }
+            .welcome-avatar-img {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                border-radius: 50%;
+                display: block;
+            }
+            .welcome-body { flex: 1 1 auto; min-width: 0; }
+            .box.is-welcome .head { margin-bottom: 2px; align-items: flex-start; }
+            .box.is-welcome .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .box.is-welcome .close { flex: 0 0 auto; margin: -2px -4px 0 0; }
+            .welcome-meta {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 5px;
+                font-size: 11.5px;
+                line-height: 1.35;
+                color: var(--th-muted, #a1a1aa);
+                margin-bottom: 3px;
+            }
+            .welcome-name { color: var(--th-text, #f4f4f5); font-weight: 600; }
+            .welcome-role { color: var(--th-muted, #a1a1aa); }
+            .welcome-sep { opacity: 0.55; }
             .notice-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 9px; }
             .notice-actions button { padding: 4px 10px; font-size: 11.5px; }
             .bar { margin-top: 10px; height: 2px; border-radius: 999px; background: var(--th-line, rgba(255,255,255,0.1)); overflow: hidden; }
             .fill { height: 100%; background: var(--th-accent, #f5c451); width: 100%; transform-origin: left; animation: tm-shrink var(--notice-ms, ${NOTICE_MS}ms) linear forwards; }
             .box.is-warn .fill { background: #f59e0b; }
+            .box.is-paused .fill { animation-play-state: paused; }
             @keyframes tm-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
         `;
         const stackEl = document.createElement('div');
@@ -13682,10 +14223,17 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (targetKey) {
             const entry = activeNotices.get(targetKey);
             if (!entry) return;
-            clearTimeout(entry.timer);
+            if (entry.timer) clearTimeout(entry.timer);
+            entry.timer = 0;
+            if (typeof entry.cleanup === 'function') {
+                try { entry.cleanup(); } catch (_) {}
+            }
             themedBoxes.delete(entry.box);
             entry.box.remove();
             activeNotices.delete(targetKey);
+            if (typeof entry.onClose === 'function') {
+                try { entry.onClose(); } catch (_) {}
+            }
             if (activeNotices.size === 0 && noticeStackHost) {
                 closePopoverWrapper(noticeStackHost.wrapper);
                 noticeStackHost = null;
@@ -13700,6 +14248,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     }
 
     function showNotice(title, message, options) {
+        if (!currentContainer()) return null;
         const opts = options || {};
         const key = opts.tag ? String(opts.tag) : ('notice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
         const durationMs = Number.isFinite(Number(opts.durationMs)) && Number(opts.durationMs) > 0 ? Number(opts.durationMs) : NOTICE_MS;
@@ -13712,35 +14261,361 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             closeNotice(oldestKey);
         }
 
+        const profile = opts.profile && typeof opts.profile === 'object' ? opts.profile : null;
         const host = ensureNoticeHost();
         const box = document.createElement('div');
-        box.className = 'box' + (opts.variant === 'warn' ? ' is-warn' : '');
+        box.className = 'box' + (opts.variant === 'warn' ? ' is-warn' : '') + (profile ? ' is-welcome' : '');
         box.style.setProperty('--notice-ms', durationMs + 'ms');
-        box.innerHTML =
-            '<div class="head"><span class="title"></span><button type="button" class="close" aria-label="Close">&times;</button></div>' +
-            '<div class="msg"></div>' +
-            (opts.actionLabel && typeof opts.onAction === 'function'
-                ? '<div class="notice-actions"><button type="button" class="primary notice-act-btn"></button></div>'
-                : '') +
-            '<div class="bar"><div class="fill"></div></div>';
-        box.querySelector('.title').textContent = title;
-        box.querySelector('.msg').textContent = message;
-        box.querySelector('.close').addEventListener('click', () => closeNotice(key));
-        const actBtn = box.querySelector('.notice-act-btn');
-        if (actBtn && typeof opts.onAction === 'function') {
+
+        const head = document.createElement('div');
+        head.className = 'head';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'title';
+        titleEl.textContent = String(title || '');
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'close';
+        closeBtn.setAttribute('aria-label', 'Close');
+        closeBtn.textContent = '\u00D7';
+        closeBtn.addEventListener('click', () => closeNotice(key));
+        head.appendChild(titleEl);
+        head.appendChild(closeBtn);
+
+        let avatarEl = null;
+        const msgText = String(message == null ? '' : message);
+        if (profile) {
+            const row = document.createElement('div');
+            row.className = 'welcome-row';
+
+            avatarEl = document.createElement('div');
+            avatarEl.className = 'welcome-avatar';
+            avatarEl.setAttribute('aria-hidden', 'true');
+            const initialsSpan = document.createElement('span');
+            initialsSpan.textContent = String(profile.initials || deriveInitialsFromName(profile.name) || '?');
+            avatarEl.appendChild(initialsSpan);
+
+            const bodyCol = document.createElement('div');
+            bodyCol.className = 'welcome-body';
+            bodyCol.appendChild(head);
+
+            const fullName = String(profile.name || '').trim();
+            const roleText = String(profile.role || '').trim();
+            if (fullName || roleText) {
+                const meta = document.createElement('div');
+                meta.className = 'welcome-meta';
+                if (fullName) {
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'welcome-name';
+                    nameSpan.textContent = fullName;
+                    meta.appendChild(nameSpan);
+                }
+                if (fullName && roleText) {
+                    const sep = document.createElement('span');
+                    sep.className = 'welcome-sep';
+                    sep.setAttribute('aria-hidden', 'true');
+                    sep.textContent = '\u00B7';
+                    meta.appendChild(sep);
+                }
+                if (roleText) {
+                    const roleSpan = document.createElement('span');
+                    roleSpan.className = 'welcome-role';
+                    roleSpan.textContent = roleText;
+                    meta.appendChild(roleSpan);
+                }
+                bodyCol.appendChild(meta);
+            }
+
+            if (msgText) {
+                const msgEl = document.createElement('div');
+                msgEl.className = 'msg';
+                msgEl.textContent = msgText;
+                bodyCol.appendChild(msgEl);
+            }
+
+            row.appendChild(avatarEl);
+            row.appendChild(bodyCol);
+            box.appendChild(row);
+        } else {
+            box.appendChild(head);
+            const msgEl = document.createElement('div');
+            msgEl.className = 'msg';
+            msgEl.textContent = msgText;
+            box.appendChild(msgEl);
+        }
+
+        if (opts.actionLabel && typeof opts.onAction === 'function') {
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = 'notice-actions';
+            const actBtn = document.createElement('button');
+            actBtn.type = 'button';
+            actBtn.className = 'primary notice-act-btn';
             actBtn.textContent = String(opts.actionLabel);
             actBtn.addEventListener('click', () => {
                 try { opts.onAction(); } catch (_) {}
                 closeNotice(key);
             });
+            actionsWrap.appendChild(actBtn);
+            box.appendChild(actionsWrap);
         }
 
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        const fill = document.createElement('div');
+        fill.className = 'fill';
+        bar.appendChild(fill);
+        box.appendChild(bar);
+
+        let hovered = false;
+        let focused = false;
+        let remainingMs = durationMs;
+        let startedAt = 0;
+        const entry = {
+            box,
+            timer: 0,
+            onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
+            cleanup: null,
+        };
+
+        const shouldPause = () => hovered || focused || document.visibilityState === 'hidden';
+        const syncTimer = () => {
+            if (!activeNotices.has(key)) return;
+            if (shouldPause()) {
+                if (entry.timer) {
+                    remainingMs = Math.max(0, remainingMs - (Date.now() - startedAt));
+                    clearTimeout(entry.timer);
+                    entry.timer = 0;
+                }
+                box.classList.add('is-paused');
+            } else if (!entry.timer) {
+                if (remainingMs <= 0) {
+                    closeNotice(key);
+                    return;
+                }
+                startedAt = Date.now();
+                box.classList.remove('is-paused');
+                entry.timer = setTimeout(() => closeNotice(key), remainingMs);
+            }
+        };
+
+        const onEnter = () => { hovered = true; syncTimer(); };
+        const onLeave = () => { hovered = false; syncTimer(); };
+        const onFocusIn = () => { focused = true; syncTimer(); };
+        const onFocusOut = (e) => {
+            if (!e || !e.relatedTarget || !box.contains(e.relatedTarget)) {
+                focused = false;
+                syncTimer();
+            }
+        };
+        const onVis = () => syncTimer();
+
+        box.addEventListener('mouseenter', onEnter);
+        box.addEventListener('mouseleave', onLeave);
+        box.addEventListener('focusin', onFocusIn);
+        box.addEventListener('focusout', onFocusOut);
+        document.addEventListener('visibilitychange', onVis);
+        entry.cleanup = () => {
+            box.removeEventListener('mouseenter', onEnter);
+            box.removeEventListener('mouseleave', onLeave);
+            box.removeEventListener('focusin', onFocusIn);
+            box.removeEventListener('focusout', onFocusOut);
+            document.removeEventListener('visibilitychange', onVis);
+        };
+
+        if (shouldPause()) box.classList.add('is-paused');
         themedBoxes.add(box);
         applyThemeToBox(box);
         host.stackEl.appendChild(box);
         openPopover(host.wrapper, false);
-        const timer = setTimeout(() => closeNotice(key), durationMs);
-        activeNotices.set(key, { box, timer });
+        try { window.dispatchEvent(new Event('wizz-notice-layout')); } catch (_) {}
+        activeNotices.set(key, entry);
+        syncTimer();
+
+        const setAvatarUrl = (rawUrl) => {
+            if (!avatarEl || !box.isConnected) return false;
+            const safe = isSafeAvatarUrl(rawUrl) ? String(rawUrl).trim() : '';
+            if (!safe) return false;
+            const existing = avatarEl.querySelector('img.welcome-avatar-img');
+            if (existing && existing.getAttribute('src') === safe) return true;
+            if (existing) existing.remove();
+            const img = document.createElement('img');
+            img.className = 'welcome-avatar-img';
+            img.alt = '';
+            img.decoding = 'async';
+            img.addEventListener('error', () => {
+                try { img.remove(); } catch (_) {}
+            }, { once: true });
+            img.src = safe;
+            avatarEl.appendChild(img);
+            return true;
+        };
+
+        if (profile && profile.avatarUrl) {
+            setAvatarUrl(profile.avatarUrl);
+        }
+
+        return {
+            key,
+            box,
+            setAvatarUrl,
+            close: () => closeNotice(key),
+        };
+    }
+
+    let welcomePollTimer = 0;
+    let welcomeDelayTimer = 0;
+    let welcomeAvatarTimer = 0;
+    let welcomeDomReadyHandler = null;
+    let welcomeVisHandler = null;
+    let welcomeShownName = '';
+
+    function readWelcomeSeenName() {
+        try {
+            return String(sessionStorage.getItem(WELCOME_BACK_SESSION_KEY) || '');
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function writeWelcomeSeenName(normName) {
+        try {
+            sessionStorage.setItem(WELCOME_BACK_SESSION_KEY, normName);
+        } catch (_) {}
+    }
+
+    function stopWelcomeAvatarPoll() {
+        if (welcomeAvatarTimer) {
+            clearInterval(welcomeAvatarTimer);
+            welcomeAvatarTimer = 0;
+        }
+    }
+
+    function stopWelcomeBack() {
+        if (welcomePollTimer) {
+            clearInterval(welcomePollTimer);
+            welcomePollTimer = 0;
+        }
+        if (welcomeDelayTimer) {
+            clearTimeout(welcomeDelayTimer);
+            welcomeDelayTimer = 0;
+        }
+        stopWelcomeAvatarPoll();
+        if (welcomeDomReadyHandler) {
+            document.removeEventListener('DOMContentLoaded', welcomeDomReadyHandler);
+            welcomeDomReadyHandler = null;
+        }
+        if (welcomeVisHandler) {
+            document.removeEventListener('visibilitychange', welcomeVisHandler);
+            welcomeVisHandler = null;
+        }
+    }
+
+    function showWelcomeBack(options) {
+        const opts = options || {};
+        const force = Boolean(opts.force);
+        if (!document.body) return 'no-body';
+        if (!force && document.visibilityState === 'hidden') return 'hidden';
+        const profile = readTechProfileInfo();
+        if (!profile || !profile.name) return 'no-profile';
+        const normName = normalizePersonName(profile.name);
+        if (!force && (welcomeShownName === normName || readWelcomeSeenName() === normName)) {
+            return 'already-shown';
+        }
+        welcomeShownName = normName;
+        if (!force) writeWelcomeSeenName(normName);
+
+        stopWelcomeAvatarPoll();
+        const greetingName = profile.firstName || profile.name;
+        const handle = showNotice(
+            'Welcome back, ' + greetingName + '!',
+            'Signed in and ready to go.',
+            {
+                tag: 'wizz-welcome-back',
+                durationMs: NOTICE_MS,
+                profile,
+                onClose: stopWelcomeAvatarPoll,
+            }
+        );
+
+        if (handle && !profile.avatarUrl) {
+            let tries = 0;
+            welcomeAvatarTimer = setInterval(() => {
+                tries += 1;
+                if (!handle.box || !handle.box.isConnected || tries > 15) {
+                    stopWelcomeAvatarPoll();
+                    return;
+                }
+                const latest = readTechProfileInfo();
+                if (latest && latest.avatarUrl && handle.setAvatarUrl(latest.avatarUrl)) {
+                    stopWelcomeAvatarPoll();
+                }
+            }, 350);
+        }
+        return 'shown';
+    }
+
+    function scheduleWelcomeBack() {
+        stopWelcomeBack();
+        const begin = () => {
+            if (document.visibilityState === 'hidden') {
+                welcomeVisHandler = () => {
+                    if (document.visibilityState === 'visible') {
+                        document.removeEventListener('visibilitychange', welcomeVisHandler);
+                        welcomeVisHandler = null;
+                        begin();
+                    }
+                };
+                document.addEventListener('visibilitychange', welcomeVisHandler);
+                return;
+            }
+            let attempts = 0;
+            let pendingAvatarWaits = 0;
+            let probeDone = false;
+            const probe = () => {
+                attempts += 1;
+                const profile = readTechProfileInfo();
+                if (!profile) {
+                    if (attempts >= 60) {
+                        probeDone = true;
+                        clearInterval(welcomePollTimer);
+                        welcomePollTimer = 0;
+                    }
+                    return;
+                }
+                const normName = normalizePersonName(profile.name);
+                if (welcomeShownName === normName || readWelcomeSeenName() === normName) {
+                    probeDone = true;
+                    clearInterval(welcomePollTimer);
+                    welcomePollTimer = 0;
+                    return;
+                }
+                if (profile.avatarPending && pendingAvatarWaits < 3) {
+                    pendingAvatarWaits += 1;
+                    return;
+                }
+                probeDone = true;
+                clearInterval(welcomePollTimer);
+                welcomePollTimer = 0;
+                welcomeDelayTimer = setTimeout(() => {
+                    welcomeDelayTimer = 0;
+                    const res = showWelcomeBack({ force: false });
+                    if (res === 'hidden') begin();
+                }, 250);
+            };
+            probe();
+            if (!probeDone && !welcomeDelayTimer) {
+                welcomePollTimer = setInterval(probe, 350);
+            }
+        };
+
+        if (document.readyState === 'loading') {
+            welcomeDomReadyHandler = () => {
+                welcomeDomReadyHandler = null;
+                begin();
+            };
+            document.addEventListener('DOMContentLoaded', welcomeDomReadyHandler, { once: true });
+        } else {
+            begin();
+        }
     }
 
 
@@ -13794,7 +14669,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.45';
+        return (parsed[0] && parsed[0].version) || 'v4.48';
     }
 
     function hashChangelogText(str) {
@@ -14194,6 +15069,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const GH_UPDATE_STORE_KEY = 'tm_wizz_gh_update_watch_v1';
     const GH_UPDATE_WRAPPER_ID = 'tm-update-check-wrapper';
     const GH_UPDATE_POLL_MS = 30000;
+    const GH_UPDATE_POPUP_MS = 30000;
     const GH_CROSS_TAB_POLL_GAP_MS = 20000;
     const GH_API_BACKGROUND_GAP_MS = 65000;
     const GH_SNOOZE_MS = 6 * 60 * 60 * 1000;
@@ -14206,6 +15082,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     let updateCheckSeq = 0;
     let updateStartupTimer = 0;
     let updatePollTimer = 0;
+    let updateAutoCloseTimer = 0;
+    let updateAutoCloseCleanup = null;
+    const updateAutoDismissedIds = new Set();
     let updateVisibilityHandler = null;
     let updateFocusHandler = null;
     let updateLastFocusCheck = 0;
@@ -14286,6 +15165,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
 
         if (next.installedVer !== localVer) {
+            updateAutoDismissedIds.clear();
             next.installedVer = localVer;
             next.snoozedUntil = 0;
             next.snoozedSha = '';
@@ -14484,6 +15364,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
     function closeUpdatePopup(mode) {
         updateConfirmEscapeHandler = null;
+        if (updateAutoCloseTimer) {
+            clearTimeout(updateAutoCloseTimer);
+            updateAutoCloseTimer = 0;
+        }
+        if (typeof updateAutoCloseCleanup === 'function') {
+            try { updateAutoCloseCleanup(); } catch (_) {}
+            updateAutoCloseCleanup = null;
+        }
         const action = mode || 'none'; // 'none' | 'snooze' | 'ack'
         const activeNoticeId = isRealCommitSha(updateCurrentSha)
             ? updateCurrentSha
@@ -14844,13 +15732,84 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     margin-top: 4px;
                     flex-wrap: wrap;
                 }
+                .up-bar {
+                    width: 100%;
+                    height: 2px;
+                    background: var(--th-line, rgba(255, 255, 255, 0.1));
+                    overflow: hidden;
+                    flex: 0 0 auto;
+                }
+                .up-fill {
+                    width: 100%;
+                    height: 100%;
+                    background: var(--th-accent, #f5c451);
+                    transform-origin: left;
+                    animation: up-shrink var(--up-ms, ${GH_UPDATE_POPUP_MS}ms) linear forwards;
+                }
+                .box.up-card.is-error .up-fill { background: #f87171; }
+                .box.up-card.is-paused .up-fill { animation-play-state: paused; }
+                .box.up-card.is-pinned .up-bar { display: none; }
+                @keyframes up-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
             `;
             attachShadowCss(shadow, upCss);
 
             const box = document.createElement('div');
             box.className = status === 'error' ? 'box up-card is-error' : 'box up-card';
+            box.style.setProperty('--up-ms', GH_UPDATE_POPUP_MS + 'ms');
             box.setAttribute('role', status === 'error' ? 'alert' : 'dialog');
             box.setAttribute('aria-label', titleMap[status] || 'Update');
+
+            let upHovered = false;
+            let upFocused = false;
+            let upConfirming = false;
+            let upPinned = false;
+            let upRemainingMs = GH_UPDATE_POPUP_MS;
+            let upStartedAt = 0;
+
+            const shouldPauseUpdateTimer = () => upPinned || upHovered || upFocused || upConfirming || document.visibilityState === 'hidden';
+            const expireUpdatePopup = () => {
+                updateAutoCloseTimer = 0;
+                if (!updateActive || !box.isConnected || shouldPauseUpdateTimer()) return;
+                const activeNoticeId = isRealCommitSha(updateCurrentSha)
+                    ? updateCurrentSha
+                    : (updateCurrentRawHash || updateCurrentSha);
+                if (isActionable && activeNoticeId) {
+                    updateAutoDismissedIds.add(String(activeNoticeId));
+                }
+                closeUpdatePopup('none');
+            };
+            const syncUpdateAutoClose = () => {
+                if (!updateActive || updateBox !== box) return;
+                if (upPinned) {
+                    if (updateAutoCloseTimer) {
+                        clearTimeout(updateAutoCloseTimer);
+                        updateAutoCloseTimer = 0;
+                    }
+                    box.classList.add('is-pinned');
+                    box.classList.remove('is-paused');
+                    return;
+                }
+                if (shouldPauseUpdateTimer()) {
+                    if (updateAutoCloseTimer) {
+                        upRemainingMs = Math.max(0, upRemainingMs - (Date.now() - upStartedAt));
+                        clearTimeout(updateAutoCloseTimer);
+                        updateAutoCloseTimer = 0;
+                    }
+                    box.classList.add('is-paused');
+                } else if (!updateAutoCloseTimer) {
+                    if (upRemainingMs <= 0) {
+                        expireUpdatePopup();
+                        return;
+                    }
+                    upStartedAt = Date.now();
+                    box.classList.remove('is-paused');
+                    updateAutoCloseTimer = setTimeout(expireUpdatePopup, upRemainingMs);
+                }
+            };
+            const pinUpdatePopup = () => {
+                upPinned = true;
+                syncUpdateAutoClose();
+            };
 
             const head = document.createElement('div');
             head.className = 'up-head';
@@ -15042,6 +16001,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         try { activeConfirmOverlay.remove(); } catch (_) {}
                         activeConfirmOverlay = null;
                     }
+                    upConfirming = false;
+                    syncUpdateAutoClose();
                 };
 
                 updateConfirmEscapeHandler = () => {
@@ -15054,6 +16015,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
                 const openConfirmModal = () => {
                     if (activeConfirmOverlay) return;
+                    upConfirming = true;
+                    syncUpdateAutoClose();
 
                     const overlay = document.createElement('div');
                     overlay.className = 'up-confirm-overlay';
@@ -15109,6 +16072,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     agreeBtn.className = 'up-link is-primary';
                     agreeBtn.textContent = 'I Agree & Copy Code';
                     agreeBtn.addEventListener('click', async () => {
+                        pinUpdatePopup();
                         agreeBtn.disabled = true;
                         agreeBtn.textContent = 'Copying\u2026';
 
@@ -15207,6 +16171,38 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             foot.appendChild(hint);
             foot.appendChild(actions);
             box.appendChild(foot);
+
+            const upBar = document.createElement('div');
+            upBar.className = 'up-bar';
+            const upFill = document.createElement('div');
+            upFill.className = 'up-fill';
+            upBar.appendChild(upFill);
+            box.appendChild(upBar);
+
+            const onUpEnter = () => { upHovered = true; syncUpdateAutoClose(); };
+            const onUpLeave = () => { upHovered = false; syncUpdateAutoClose(); };
+            const onUpFocusIn = () => { upFocused = true; syncUpdateAutoClose(); };
+            const onUpFocusOut = (e) => {
+                if (!e || !e.relatedTarget || !box.contains(e.relatedTarget)) {
+                    upFocused = false;
+                    syncUpdateAutoClose();
+                }
+            };
+            const onUpVis = () => syncUpdateAutoClose();
+            box.addEventListener('mouseenter', onUpEnter);
+            box.addEventListener('mouseleave', onUpLeave);
+            box.addEventListener('focusin', onUpFocusIn);
+            box.addEventListener('focusout', onUpFocusOut);
+            document.addEventListener('visibilitychange', onUpVis);
+            updateAutoCloseCleanup = () => {
+                box.removeEventListener('mouseenter', onUpEnter);
+                box.removeEventListener('mouseleave', onUpLeave);
+                box.removeEventListener('focusin', onUpFocusIn);
+                box.removeEventListener('focusout', onUpFocusOut);
+                document.removeEventListener('visibilitychange', onUpVis);
+            };
+            if (shouldPauseUpdateTimer()) box.classList.add('is-paused');
+
             shadow.appendChild(box);
 
             host.appendChild(wrapper);
@@ -15217,6 +16213,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             updateBox = box;
             themedBoxes.add(box);
             applyThemeToBox(box);
+            syncUpdateAutoClose();
             window.addEventListener('keydown', onUpdatePopupKeydown);
             window.addEventListener('storage', onUpdateStorageSync);
             if (typeof GM_addValueChangeListener === 'function') {
@@ -15283,11 +16280,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             writeUpdateStore(saved);
         }
 
+        if (manual) {
+            updateAutoDismissedIds.clear();
+        }
         const isSnoozed = !manual && Boolean(saved.snoozedUntil && now < saved.snoozedUntil && saved.snoozedSha && noticeId && noticeId === saved.snoozedSha);
+        const isAutoDismissed = !manual && Boolean(noticeId && updateAutoDismissedIds.has(String(noticeId)));
 
         const hasUpdate = cmp > 0 || (cmp === 0 && (isNewCommit || logChanged));
         if (hasUpdate) {
-            if (isSnoozed) {
+            if (isSnoozed || isAutoDismissed) {
                 return;
             }
             const activeNoticeId = isRealCommitSha(updateCurrentSha) ? updateCurrentSha : (updateCurrentRawHash || updateCurrentSha);
@@ -15540,6 +16541,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             clearInterval(updatePollTimer);
             updatePollTimer = 0;
         }
+        updateAutoDismissedIds.clear();
         closeUpdatePopup('none');
     }
 
@@ -24663,7 +25665,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const onLiveCrmEvent = (e) => {
             if (syncEngineMode === 'optimized' && e && e.target && e.target.closest) {
-                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) {
+                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) {
                     return;
                 }
             }
@@ -25861,12 +26863,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     };
     const onPopOrHash = () => setTimeout(onNavRefresh, 50);
     const onDocChange = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
         watchTicketForm();
     };
     let clickWatchTimer = null;
     const onDocClick = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
         if (clickWatchTimer) clearTimeout(clickWatchTimer);
         clickWatchTimer = setTimeout(() => {
             clickWatchTimer = null;
@@ -25916,7 +26918,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 let relevant = false;
                 for (const m of mutations) {
                     if (isQolAvatarNode(m.target)) continue;
-                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-command-palette')) continue;
+                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) continue;
                     if (m.target === document.documentElement) { relevant = true; break; }
                     if (m.type === 'attributes' && m.target && m.target.tagName === 'DIALOG') { relevant = true; break; }
                     if (m.type === 'childList') {
@@ -25953,6 +26955,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     window.__WIZZ_SHOW_CHANGELOG__ = () => showChangelog({ manual: true });
     window.__WIZZ_CHECK_UPDATES__ = () => checkForGithubUpdates({ manual: true });
     window.__WIZZ_SHOW_SHORTCUTS__ = () => showShortcutsModal();
+    window.__WIZZ_SHOW_WELCOME__ = () => showWelcomeBack({ force: true });
     window.__WIZZ_HELPER_ACTIONS__ = {
         toggleTransfer: () => { ensureTransferPopout(); if (transferPopoutSession && transferPopoutSession.toggle) transferPopoutSession.toggle(); },
         toggleBuild: () => { ensureBuildPopout(); if (buildPopoutSession && buildPopoutSession.toggle) buildPopoutSession.toggle(); },
@@ -25966,6 +26969,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         GM_registerMenuCommand('Keyboard Shortcuts (Alt+Shift+H)', () => showShortcutsModal());
         GM_registerMenuCommand('Reset All Menu Positions', () => resetAllMenuPositions());
     }
+    scheduleWelcomeBack();
     scheduleAutoChangelog();
     scheduleUpdateChecker();
 
@@ -25984,6 +26988,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         closeCreatePage();
         closeTransferPopout();
         closeBuildPopout();
+        stopWelcomeBack();
         closeNotice();
         closeChangelog(false);
         stopUpdateChecker();
@@ -26015,6 +27020,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         delete window.__WIZZ_SHOW_CHANGELOG__;
         delete window.__WIZZ_CHECK_UPDATES__;
         delete window.__WIZZ_SHOW_SHORTCUTS__;
+        delete window.__WIZZ_SHOW_WELCOME__;
         delete window.__WIZZ_HELPER_ACTIONS__;
         delete window.__WIZZ_HELPER_DESTROY__;
         if (typeof window.__WIZZ_THEME_DESTROY__ === 'function') {
