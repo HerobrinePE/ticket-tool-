@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wizz Ticket Helper
 // @namespace    http://tampermonkey.net
-// @version      4.49
+// @version      4.50
 // @updateURL    https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @downloadURL  https://raw.githubusercontent.com/HerobrinePE/ticket-tool-/refs/heads/main/crm-ticket-helper.js
 // @description  Unified Wizz CRM suite combining Wizz Ticket Helper (Customer Ticket popout, Transfer Form drawer Alt+Shift+T, Build Ticket drawer Alt+Shift+B, Autoscale & Photos, signature bridge, WizzMail, Recent History, Chart.js report, built-in What's New changelog, GitHub update checker, Keyboard Shortcuts overlay Alt+Shift+H) and Technician Theme Generator v7.4 (Theme Editor Alt+Shift+E, Command Palette Alt+Shift+K, per-surface Glass/Blur/Gradient Borders, preset cycling Alt+Shift+N, physics easter eggs).
@@ -32,6 +32,14 @@
     // automatically on the next load. Older versions collapse automatically.
     // ============================================================
     const UPDATE_LOG = `
+
+v4.50 - Disclaimers First (Side Popout Reminder & Larger Top Dropdown)
+- Moved Repair Service Disclaimers to the very top of the Ticket Menu in a larger, easier-to-see card with an always-available dropdown so disclaimers can be added or changed at any time
+- Added a compact, non-blocking side popout next to the Ticket Menu (no backdrop, never locks the menu or page behind it) reminding you to update the disclaimer so the customer can read and accept it on their end — auto-closes after 10 seconds with a countdown bar (pauses on hover/focus), includes quick Pick Disclaimer, No Disclaimers, and dismiss actions, follows the menu as you drag it, and closes once a disclaimer is selected
+- Added a quick No Disclaimers button right inside the top Repair Service Disclaimers card (and clicking Print Without Disclaimers with none selected now remembers that choice for the ticket) while leaving the dropdown unlocked to add disclaimers later
+- Records verified phone disclaimer acceptance proof (timestamp and signer name when provided) plus disclaimer choice in ticket drafts, local history, and wizz-records.json (with sign.mjs / wizz-sign-bridge.mjs V18), and prints the selected disclaimer text in compact small print along with the acceptance proof stamp on the Tech Copy only (print, preview, and PNG) whenever the selected disclaimers still match
+- Added a Clear button to the Stock Build panel (both the standalone STK drawer and From Stock tab) with an unsaved changes prompt offering Save to Draft, Save Draft & Clear, Add to Sheet & Clear, and Clear Without Saving, plus a direct Save Draft button in the header toolbar
+- Saves your disclaimer choice per ticket draft (choosing No Disclaimers skips the print disclaimer prompt while leaving the dropdown ready to add later), restores it from history records, resets it on new tickets or Reset, and skips From Stock build sheets
 
 v4.49 - Signer Disclaimer Popup Sync & Status
 - Syncs the ticket's selected Repair Service Disclaimers (titles, descriptions, and full bullet points) straight to the phone signature bridge whenever a ticket loads, updates, restores, or resets, or whenever you check/uncheck a disclaimer
@@ -1359,7 +1367,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         if (!node) return false;
         const ui = document.getElementById(UI_ID);
         if (ui && ui.contains(node)) return true;
-        return Boolean(node.closest && node.closest('[data-tm-physics], #' + HINT_ID + ', #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper'));
+        return Boolean(node.closest && node.closest('[data-tm-physics], #' + HINT_ID + ', #' + STRIP_ID + ', #' + PALETTE_ID + ', #' + EDITOR_ID + ', #tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-disclaimer-tip-wrapper'));
     };
 
     const isQolAvatarNode = (el) => {
@@ -1669,7 +1677,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const popupExcludeSel = POPUP_SELECTORS.map((s) => `:not(${s}):not(${s} *)`).join('');
         const surfaceExcludeSel = [...STAFF_MENU_SELECTORS, ...PANEL_SELECTORS, '.topbar'].map((s) => `:not(${s})`).join('');
-        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${HINT_ID}):not(#${HINT_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-update-check-wrapper):not(#tm-update-check-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
+        const uiExcludeSel = `:not(#${UI_ID}):not(#${UI_ID} *):not(#${HINT_ID}):not(#${HINT_ID} *):not(#${EDITOR_ID}):not(#${EDITOR_ID} *):not(#${PALETTE_ID}):not(#${PALETTE_ID} *):not(#${STRIP_ID}):not(#tm-create-wrapper):not(#tm-create-wrapper *):not(#tm-build-wrapper):not(#tm-build-wrapper *):not(#tm-autoscale-wrapper):not(#tm-autoscale-wrapper *):not(#tm-notice-wrapper):not(#tm-notice-wrapper *):not(#tm-charge-warn-wrapper):not(#tm-charge-warn-wrapper *):not(#tm-disclaimer-tip-wrapper):not(#tm-disclaimer-tip-wrapper *):not(#tm-transfer-wrapper):not(#tm-transfer-wrapper *):not(#tm-changelog-wrapper):not(#tm-changelog-wrapper *):not(#tm-update-check-wrapper):not(#tm-update-check-wrapper *):not(#tm-shortcuts-wrapper):not(#tm-shortcuts-wrapper *):not(#tm-barcode-scan-wrapper):not(#tm-barcode-scan-wrapper *):not(#tm-barcode-gen-wrapper):not(#tm-barcode-gen-wrapper *):not([data-tm-physics]):not([data-tm-physics] *):not(.qol-avatar):not(.qol-avatar *):not(.qol-profile-image):not(.small-dot):not(.sc-app):not(.sc-app *):not(.sc-launcher):not(.sc-launcher *):not([class*="backdrop"]):not([class*="scrim"]):not([class*="overlay"]):not([class*="mask"]):not([class*="dimmer"])`;
         const gradSyncCss = gradActive ? [
             `html[data-wz-active="1"][data-wz-grad="1"] { background-image: var(--wz-grad-img, none) !important; background-size: 100% 100% !important; background-position: 0 0 !important; background-repeat: no-repeat !important; background-attachment: fixed !important; background-color: var(--wz-solid, #1c1c1c) !important; min-height: 100% !important; }`,
             `html[data-wz-active="1"][data-wz-grad="1"] > body { background-color: transparent !important; background-image: none !important; min-height: 100vh !important; }`,
@@ -8875,6 +8883,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     const AUTOSCALE_POS_KEY = 'tm_wizz_autoscale_pos_v1';
     const BUILD_QUEUE_KEY = 'tm_wizz_build_queue_v1';
     const BUILD_DRAFT_KEY = 'tm_wizz_build_stock_draft_v1';
+    const BUILD_DRAFT_SAVED_SIG_KEY = 'tm_wizz_build_stock_draft_saved_sig_v1';
     const BUILD_EDGE_POS_KEY = 'tm_wizz_build_edge_pos_v1';
     const BUILD_EXPANDED_KEY = 'tm_wizz_build_expanded_v1';
     const TRANSFER_EDGE_POS_KEY = 'tm_wizz_transfer_edge_pos_v1';
@@ -9195,8 +9204,105 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         return /\b(board|logic|motherboard|screen|lcd|oled|display|hinge|liquid|water|spill|short|micro|ic|no power|dead|burn|corrosion)\b/i.test(text);
     }
 
+    function normalizeDisclaimerChoice(val) {
+        const v = String(val || '').trim().toLowerCase();
+        return (v === 'yes' || v === 'no') ? v : '';
+    }
+
+    function sanitizeDisclaimerAcceptance(raw) {
+        if (!raw || typeof raw !== 'object' || raw.accepted !== true) return null;
+        const keys = Array.isArray(raw.keys)
+            ? Array.from(new Set(raw.keys.map((k) => String(k || '').trim()).filter(Boolean)))
+            : [];
+        if (keys.length === 0) return null;
+        const titles = Array.isArray(raw.titles)
+            ? raw.titles.map((t) => String(t || '').trim().slice(0, 140)).filter(Boolean)
+            : [];
+        const acceptedAtRaw = String(raw.acceptedAt || '').trim();
+        const acceptedAt = acceptedAtRaw && !Number.isNaN(Date.parse(acceptedAtRaw))
+            ? new Date(acceptedAtRaw).toISOString()
+            : '';
+        return {
+            accepted: true,
+            hash: String(raw.hash || '').trim().slice(0, 128),
+            ticketId: String(raw.ticketId || '').trim().slice(0, 80),
+            acceptedAt,
+            signerName: String(raw.signerName || '').trim().slice(0, 120),
+            count: keys.length,
+            keys,
+            titles,
+        };
+    }
+
+    function getMatchingDisclaimerAcceptance(dataOrValues, overrideAcc, overrideTicketId) {
+        const source = dataOrValues && typeof dataOrValues === 'object' ? dataOrValues : null;
+        const selectedDiscs = getSelectedDisclaimers(source);
+        if (selectedDiscs.length === 0) return null;
+        const acc = sanitizeDisclaimerAcceptance(overrideAcc !== undefined ? overrideAcc : (source && source.disclaimerAcceptance));
+        if (!acc) return null;
+        const expectedTicketId = String(overrideTicketId !== undefined ? overrideTicketId : ((source && source.ticketId) || '')).trim();
+        if (acc.ticketId && expectedTicketId && acc.ticketId !== expectedTicketId) return null;
+        const selectedKeys = Array.from(new Set(selectedDiscs.map((d) => String(d.key || '').trim()).filter(Boolean)));
+        if (acc.keys.length !== selectedKeys.length) return null;
+        if (acc.keys.slice().sort().join('\u0000') !== selectedKeys.slice().sort().join('\u0000')) return null;
+        return acc;
+    }
+
+    function formatDisclaimerAcceptanceTime(acceptedAt, includeDate) {
+        const raw = String(acceptedAt || '').trim();
+        if (!raw) return '';
+        const parsed = new Date(raw);
+        if (Number.isNaN(parsed.getTime())) return '';
+        const timeStr = parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (!includeDate) return timeStr;
+        const dateStr = parsed.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+        return dateStr + ', ' + timeStr;
+    }
+
+    function buildDisclaimerAcceptanceProofText(acc) {
+        if (!acc) return '';
+        const who = String(acc.signerName || '').trim();
+        const when = formatDisclaimerAcceptanceTime(acc.acceptedAt, true);
+        const parts = [who ? ('Accepted by ' + who + ' on signer') : 'Accepted by customer on signer'];
+        if (when) parts.push(when);
+        return parts.join(' \u00B7 ');
+    }
+
+    function renderTechDisclaimerFinePrintHtml(selectedDisclaimers, className) {
+        const list = Array.isArray(selectedDisclaimers) ? selectedDisclaimers : [];
+        if (list.length === 0) return '';
+        const cls = String(className || 'tf-disclaimer-fine').replace(/[^a-zA-Z0-9_-]/g, '');
+        let totalChars = 0;
+        const itemsHtml = list.map((d) => {
+            const title = String((d && d.title) || '').trim();
+            const pts = Array.isArray(d && d.points)
+                ? d.points
+                    .map((pt) => String(pt || '').trim())
+                    .filter(Boolean)
+                    .map((pt) => (/[.!?;]$/.test(pt) ? pt : pt + '.'))
+                : [];
+            const fallbackDesc = pts.length === 0 ? String((d && d.description) || '').trim() : '';
+            const bodyText = pts.length > 0 ? pts.join(' ') : fallbackDesc;
+            totalChars += title.length + bodyText.length;
+            return '<div class="tech-disc-fine-item"><strong>&#9745; ' + escapeHtml(title) + (bodyText ? ':</strong> ' + escapeHtml(bodyText) : '</strong>') + '</div>';
+        }).join('');
+        const denseCls = (totalChars > 750 || list.length >= 3) ? ' is-dense' : '';
+        return '<div class="' + cls + denseCls + '">' + itemsHtml + '</div>';
+    }
+
+    function renderTechDisclaimerProofHtml(data, className) {
+        const acc = getMatchingDisclaimerAcceptance(data);
+        if (!acc) return '';
+        const cls = String(className || 'tf-disclaimer-proof').replace(/[^a-zA-Z0-9_-]/g, '');
+        const text = buildDisclaimerAcceptanceProofText(acc);
+        return '<div class="' + cls + '"><span class="disc-proof-check">&#10003;</span> <strong>Disclaimer Proof:</strong> ' + escapeHtml(text) + '</div>';
+    }
+
+
     function needsPrintDisclaimerPrompt(data) {
         const list = Array.isArray(data && data.disclaimers) ? data.disclaimers : [];
+        const choice = normalizeDisclaimerChoice(data && data.disclaimerChoice);
+        if (choice === 'no' && list.length === 0) return false;
         if (list.length === 0) return true;
         const cat = normalizeDisclaimerCategory(data && data.category);
         if (cat === 'Laptops & desktops' && isComplicatedRepair(data) && !list.includes('screen') && !list.includes('board')) {
@@ -9554,7 +9660,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             description: String(d.description || '').trim(),
             workDone: String(d.workDone || '').trim(),
             chargeNote: String(d.chargeNote || '').trim(),
+            disclaimerChoice: normalizeDisclaimerChoice(d.disclaimerChoice),
             disclaimers: Array.isArray(d.disclaimers) ? d.disclaimers.slice() : [],
+            disclaimerAcceptance: getMatchingDisclaimerAcceptance(d) || null,
             parts,
             diagnosticFee: String(d.diagnosticFee || '').trim(),
             serviceCharge: String(d.serviceCharge || '').trim(),
@@ -9911,6 +10019,45 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             String(draft.description || '').trim() ||
             hasNonEmptyBuildParts(draft.buildParts)
         );
+    }
+
+    function getStockDraftContentSignature(draft) {
+        if (!draft || typeof draft !== 'object') return '';
+        const parts = sanitizeBuildParts(draft.buildParts)
+            .map((p) => [
+                String(p.part || '').trim(),
+                String(p.serial || '').trim(),
+                String(p.qty || '').trim(),
+                String(p.price || '').trim(),
+            ])
+            .filter((row) => row.some(Boolean));
+        return JSON.stringify({
+            ticketId: String(draft.ticketId || '').trim(),
+            buildType: String(draft.buildType || '').trim(),
+            branch: String(draft.branch || '').trim(),
+            techAssigned: String(draft.techAssigned || '').trim(),
+            device: String(draft.device || '').trim(),
+            serial: String(draft.serial || '').trim(),
+            price: String(draft.price || '').trim(),
+            priceCustom: Boolean(draft.priceCustom),
+            description: String(draft.description || '').trim(),
+            parts,
+        });
+    }
+
+    function loadStockDraftSavedSig() {
+        try {
+            return String(localStorage.getItem(BUILD_DRAFT_SAVED_SIG_KEY) || '');
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function saveStockDraftSavedSig(sig) {
+        try {
+            if (!sig) localStorage.removeItem(BUILD_DRAFT_SAVED_SIG_KEY);
+            else localStorage.setItem(BUILD_DRAFT_SAVED_SIG_KEY, String(sig));
+        } catch (_) {}
     }
 
     function loadTicketDraftsMap() {
@@ -11219,6 +11366,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
     // ============================================================ SECTION 5: Unified Print Templates & Preview Engine
     const UNIFIED_FIELDS = [
+        { key: 'disclaimers', label: 'Repair Service Disclaimers', type: 'disclaimers', full: true },
         { key: '__customerGroup', type: 'section-header', title: 'Customer & Assignment' },
         { key: 'customer', label: 'Customer', type: 'text', placeholder: 'e.g. Richard Rampersad' },
         { key: 'phone', label: 'Contact number', type: 'text', placeholder: 'e.g. 868-306-2961' },
@@ -11270,7 +11418,6 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             isTransferField: true,
         },
         { key: 'description', label: 'Reported problems / service notes', type: 'textarea', placeholder: 'Service details or reported problems', full: true },
-        { key: 'disclaimers', label: 'Repair Service Disclaimers', type: 'disclaimers', full: true },
     ];
 
     function getSelectedDisclaimers(data) {
@@ -11506,8 +11653,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             ? (attLen <= 18 ? 58 : attLen <= 26 ? 46 : attLen <= 34 ? 36 : 28)
             : (attLen <= 20 ? 33 : attLen <= 28 ? 27 : attLen <= 36 ? 22 : 18);
 
+        const disclaimerFinePrintHtml = renderTechDisclaimerFinePrintHtml(selectedDisclaimers, 'tf-disclaimer-fine');
+        const disclaimerProofHtml = renderTechDisclaimerProofHtml(data, 'tf-disclaimer-proof');
         const disclaimersSummary = selectedDisclaimers.length > 0
-            ? '<div class="tf-disclaimer-line"><strong>Disclaimers Accepted:</strong> ' + selectedDisclaimers.map((d) => '&#9745; ' + escapeHtml(d.title)).join(' &middot; ') + '</div>'
+            ? '<div class="tf-disclaimer-line">' + disclaimerFinePrintHtml + disclaimerProofHtml + '</div>'
             : '';
 
         const feeSummaryLine = (hasFilledFees || chargeNoteText)
@@ -11804,8 +11953,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             '</div>';
 
         const ackText = selectedDisclaimers.length > 0
-            ? 'Customer authorizes service &amp; accepts disclaimers (' + selectedDisclaimers.map((d) => escapeHtml(d.title)).join(', ') + '); no responsibility for data loss or media left in drives.'
+            ? 'Customer authorizes service &amp; agrees to the repair disclaimer(s) below; no responsibility for data loss or media left in drives.'
             : 'Customer authorizes repair service &amp; confirms backup responsibility; The Wizz Computers assumes no responsibility for data loss or media left in drives.';
+        const techDisclaimerFinePrintHtml = renderTechDisclaimerFinePrintHtml(selectedDisclaimers, 'ack-disclaimer-fine');
+        const techDisclaimerProofHtml = renderTechDisclaimerProofHtml(data, 'ack-disclaimer-proof');
 
         const sigs = (data && data.signatures) || {};
         const renderSigImg = (src, alt) =>
@@ -11843,7 +11994,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 specGridHtml +
                 benchBoxHtml +
             '</div>' +
-            '<div class="bottom-block"><div class="ack-box"><strong>Agreement:</strong> ' + ackText + '</div>' + signaturesHtml + '</div>' +
+            '<div class="bottom-block"><div class="ack-box"><strong>Agreement:</strong> ' + ackText + techDisclaimerFinePrintHtml + techDisclaimerProofHtml + '</div>' + signaturesHtml + '</div>' +
         '</div>';
     }
 
@@ -12138,6 +12289,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
           .disclaimer-item-title { font-weight: bold; margin-bottom: 1px; color: #18181b; }
           .disclaimer-item ul { margin: 0 0 0 11px; padding: 0; color: #27272a; }
           .ack-box { margin-top: 1px; padding: 2.5px 6px; border: 1px solid #d4d4d8; border-left: 3px solid #27272a; border-radius: 3px; font-size: 7.2px; line-height: 1.18; background: #fafafa; color: #18181b; }
+          .ack-disclaimer-fine { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; padding-top: 1.5px; border-top: 1px dashed #a1a1aa; font-family: Arial, Helvetica, sans-serif; font-size: 5.5px; line-height: 1.14; color: #27272a; }
+          .ack-disclaimer-fine.is-dense { font-size: 5px; line-height: 1.11; gap: 0.5px; }
+          .full-single-form .ack-disclaimer-fine, .is-full-page .ack-disclaimer-fine { font-size: 6.8px; line-height: 1.2; gap: 2px; }
+          .full-single-form .ack-disclaimer-fine.is-dense, .is-full-page .ack-disclaimer-fine.is-dense { font-size: 6.2px; line-height: 1.16; gap: 1.5px; }
+          .tech-disc-fine-item strong { color: #09090b; font-weight: 700; }
+          .ack-disclaimer-proof { display: block; margin-top: 2px; padding: 1.5px 5px; border: 1px solid #18181b; border-left: 2.5px solid #065f46; border-radius: 2px; background: #ecfdf5; color: #064e3b; font-size: 6px; font-weight: 600; line-height: 1.18; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .full-single-form .ack-disclaimer-proof, .is-full-page .ack-disclaimer-proof { font-size: 7.4px; padding: 2px 6px; margin-top: 3px; }
+          .ack-disclaimer-proof strong, .tf-disclaimer-proof strong { color: #064e3b; font-weight: 800; }
+          .disc-proof-check { font-weight: 800; color: #047857; }
           .signatures { margin-top: 6px; display: grid; gap: 10px; }
           .signatures.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 8px; }
           .signatures.cols-2 { grid-template-columns: repeat(2, 1fr); gap: 24px; }
@@ -12366,8 +12526,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
           .is-full-page .tf-terms-box { font-size: 8.1px; line-height: 1.28; padding: 3px 0; }
           .tf-terms-title { font-weight: 700; font-size: 6.8px; text-transform: uppercase; color: #09090b; margin-bottom: 1px; }
           .is-full-page .tf-terms-title { font-size: 8.5px; margin-bottom: 2px; }
-          .tf-disclaimer-line { margin-top: 2px; padding-top: 1.5px; border-top: 1px dashed #a1a1aa; font-family: Arial, Helvetica, sans-serif; font-size: 6.3px; color: #18181b; }
-          .is-full-page .tf-disclaimer-line { font-size: 7.6px; }
+          .tf-disclaimer-line { margin-top: 2px; padding-top: 1.5px; border-top: 1px dashed #a1a1aa; font-family: Arial, Helvetica, sans-serif; font-size: 6px; color: #18181b; }
+          .is-full-page .tf-disclaimer-line { font-size: 7.4px; }
+          .tf-disclaimer-fine { display: flex; flex-direction: column; gap: 1px; font-family: Arial, Helvetica, sans-serif; font-size: 5.3px; line-height: 1.14; color: #27272a; }
+          .tf-disclaimer-fine.is-dense { font-size: 4.9px; line-height: 1.11; gap: 0.5px; }
+          .is-full-page .tf-disclaimer-fine { font-size: 6.7px; line-height: 1.2; gap: 2px; }
+          .is-full-page .tf-disclaimer-fine.is-dense { font-size: 6.2px; line-height: 1.16; gap: 1.5px; }
+          .tf-disclaimer-proof { display: block; margin-top: 1.5px; padding: 1px 4px; border: 1px solid #18181b; border-left: 2.5px solid #065f46; border-radius: 2px; background: #ecfdf5; color: #064e3b; font-size: 5.6px; font-weight: 600; line-height: 1.16; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .is-full-page .tf-disclaimer-proof { font-size: 7.1px; padding: 1.5px 6px; margin-top: 2px; }
           .tf-sig-classic { display: flex; align-items: flex-end; gap: 14px; margin-top: 2px; }
           .is-full-page .tf-sig-classic { gap: 22px; margin-top: 6px; }
           .tf-sig-col { display: flex; flex-direction: column; }
@@ -14674,7 +14840,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
         } catch (_) {}
         const parsed = parseChangelog(UPDATE_LOG);
-        return (parsed[0] && parsed[0].version) || 'v4.49';
+        return (parsed[0] && parsed[0].version) || 'v4.50';
     }
 
     function hashChangelogText(str) {
@@ -17461,6 +17627,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         .stock-cost-sync-btn[hidden] { display: none; }
         .stock-build-panel { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 8px; }
         .stock-build-panel[hidden] { display: none; }
+        .stock-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .stock-save-draft-btn, .stock-clear-draft-btn { min-height: 0 !important; padding: 2px 8px; font-size: 10.5px; font-weight: 600; border-radius: 5px; }
+        .stock-save-draft-btn:hover:not(:disabled) { border-color: var(--th-accent-border, rgba(245, 196, 81, 0.55)); color: var(--th-accent-text, #fde68a); }
+        .stock-clear-draft-btn:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
         .stock-section-card {
             padding: 10px 11px;
             border-radius: var(--th-btn-radius, 7px);
@@ -18471,7 +18641,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             '<div class="stock-section-card">' +
                 '<div class="panel-head">' +
                     '<span class="panel-title">Build Details · Stock Draft</span>' +
-                    '<span class="panel-meta">From Stock</span>' +
+                    '<div class="stock-head-actions">' +
+                        '<span class="panel-meta">From Stock</span>' +
+                        '<button type="button" class="stock-save-draft-btn" data-stock-act="save-draft" title="Save current stock build draft without clearing">Save Draft</button>' +
+                        '<button type="button" class="stock-clear-draft-btn" data-stock-act="clear-draft" title="Clear current stock build draft">Clear</button>' +
+                    '</div>' +
                 '</div>' +
                 '<div class="stock-presets-bar">' +
                     '<select data-stock-el="preset-select" aria-label="Saved Build Kits"><option value="">Saved Build Kits / Presets...</option></select>' +
@@ -18558,6 +18732,19 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     '<button type="button" data-stock-guard="cancel">Cancel</button>' +
                     '<button type="button" data-stock-guard="queue-only">Queued Only</button>' +
                     '<button type="button" data-stock-guard="add-and-go" class="primary">Add Draft &amp; Continue</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>' +
+        '<div class="modal-overlay stock-clear-guard" hidden>' +
+            '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Clear Unsaved Stock Build">' +
+                '<div class="modal-head"><span class="modal-title stock-clear-guard-title">Clear Unsaved Stock Build?</span></div>' +
+                '<div class="modal-sub stock-clear-guard-sub" style="padding-bottom:10px;"></div>' +
+                '<div class="modal-foot" style="flex-wrap:wrap; gap:6px;">' +
+                    '<button type="button" data-stock-clear="cancel">Cancel</button>' +
+                    '<button type="button" data-stock-clear="save-draft">Save to Draft</button>' +
+                    '<button type="button" data-stock-clear="save-draft-clear">Save Draft &amp; Clear</button>' +
+                    '<button type="button" data-stock-clear="save-and-clear" class="primary">Add to Sheet &amp; Clear</button>' +
+                    '<button type="button" data-stock-clear="discard" class="danger">Clear Without Saving</button>' +
                 '</div>' +
             '</div>' +
         '</div>';
@@ -18888,6 +19075,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const seededTech = (initialTech && initialTech !== 'Unassigned') ? initialTech : (myProfileTech || 'Unassigned');
         let stockBuildQueue = loadStockBuildQueue();
         let editingStockQueueId = null;
+        let editingStockOriginal = null;
+        let editingStockOriginalSig = '';
         let stockDraft = loadStockDraft() || createEmptyStockDraft({
             branch: initialBranch,
             techAssigned: seededTech,
@@ -18906,6 +19095,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const stockQueueSearchEl = box.querySelector('[data-stock-el="queue-search"]');
         const stockPagesListEl = box.querySelector('.stock-pages-list');
         const stockAddBtn = box.querySelector('[data-stock-act="add-to-sheet"]');
+        const stockSaveDraftBtn = box.querySelector('[data-stock-act="save-draft"]');
+        const stockClearDraftBtn = box.querySelector('[data-stock-act="clear-draft"]');
         const stockNewBlankBtn = box.querySelector('[data-stock-act="new-blank"]');
         const stockClearSheetBtn = box.querySelector('[data-stock-act="clear-sheet"]');
         const stockNewIdBtn = box.querySelector('[data-stock-act="new-id"]');
@@ -18927,6 +19118,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         const stockGuardCancelBtn = box.querySelector('[data-stock-guard="cancel"]');
         const stockGuardQueueOnlyBtn = box.querySelector('[data-stock-guard="queue-only"]');
         const stockGuardAddGoBtn = box.querySelector('[data-stock-guard="add-and-go"]');
+        const stockClearGuardEl = box.querySelector('.stock-clear-guard');
+        const stockClearGuardTitleEl = box.querySelector('.stock-clear-guard-title');
+        const stockClearGuardSubEl = box.querySelector('.stock-clear-guard-sub');
+        const stockClearCancelBtn = box.querySelector('[data-stock-clear="cancel"]');
+        const stockClearSaveDraftBtn = box.querySelector('[data-stock-clear="save-draft"]');
+        const stockClearSaveDraftClearBtn = box.querySelector('[data-stock-clear="save-draft-clear"]');
+        const stockClearSaveBtn = box.querySelector('[data-stock-clear="save-and-clear"]');
+        const stockClearDiscardBtn = box.querySelector('[data-stock-clear="discard"]');
 
         let stockPresets = loadLocalStockPresets();
         function renderPresetOptions(selectedId) {
@@ -19334,13 +19533,18 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     card.querySelector('[data-slot-act="edit"]').addEventListener('click', () => {
                         if (isEditing) {
                             editingStockQueueId = null;
+                            editingStockOriginal = null;
+                            editingStockOriginalSig = '';
                             stockDraft = createEmptyStockDraft({
                                 branch: stockDraft.branch,
                                 techAssigned: stockDraft.techAssigned,
                             });
+                            saveStockDraftSavedSig('');
                             saveStockDraft(stockDraft);
                         } else {
                             editingStockQueueId = item.queueId;
+                            editingStockOriginal = createEmptyStockDraft(item);
+                            editingStockOriginalSig = getStockDraftContentSignature(editingStockOriginal);
                             stockDraft = createEmptyStockDraft(item);
                         }
                         applyDraftToDom();
@@ -19370,7 +19574,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
                     card.querySelector('[data-slot-act="del"]').addEventListener('click', () => {
                         stockBuildQueue = stockBuildQueue.filter((x) => x.queueId !== item.queueId);
-                        if (editingStockQueueId === item.queueId) editingStockQueueId = null;
+                        if (editingStockQueueId === item.queueId) {
+                            editingStockQueueId = null;
+                            editingStockOriginal = null;
+                            editingStockOriginalSig = '';
+                            saveStockDraftSavedSig('');
+                        }
                         saveStockBuildQueue(stockBuildQueue);
                         renderQueueUi();
                         emitChange();
@@ -19495,61 +19704,267 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 openStockDraftBarcodeViewer('system');
             });
         }
-        if (stockAddBtn) {
-            stockAddBtn.addEventListener('click', () => {
-                syncInputsToDraft();
-                if (editingStockQueueId) {
-                    const idx = stockBuildQueue.findIndex((x) => x.queueId === editingStockQueueId);
-                    if (idx >= 0) {
-                        stockBuildQueue[idx] = createEmptyStockDraft(stockDraft);
-                        saveStockBuildQueue(stockBuildQueue);
-                    }
-                    editingStockQueueId = null;
-                } else {
-                    const entry = createEmptyStockDraft(Object.assign({}, stockDraft, {
-                        queueId: 'sq-' + Math.random().toString(36).slice(2, 9),
-                        ticketId: String(stockDraft.ticketId || '').trim() || generateStockBuildId(),
-                        createdAt: new Date().toISOString(),
-                    }));
-                    stockBuildQueue.push(entry);
+        function markDraftSaved() {
+            syncInputsToDraft();
+            if (editingStockQueueId) {
+                editingStockOriginal = createEmptyStockDraft(stockDraft);
+                editingStockOriginalSig = getStockDraftContentSignature(editingStockOriginal);
+                return;
+            }
+            if (isStockDraftMeaningful(stockDraft)) {
+                saveStockDraftSavedSig(getStockDraftContentSignature(stockDraft));
+            }
+        }
+
+        function hasUnsavedDraftChanges() {
+            syncInputsToDraft();
+            if (editingStockQueueId) {
+                return Boolean(editingStockOriginalSig && getStockDraftContentSignature(stockDraft) !== editingStockOriginalSig);
+            }
+            if (!isStockDraftMeaningful(stockDraft)) return false;
+            return getStockDraftContentSignature(stockDraft) !== loadStockDraftSavedSig();
+        }
+
+        function closeClearGuard() {
+            if (stockClearGuardEl) stockClearGuardEl.hidden = true;
+        }
+
+        function executeClearDraft(options) {
+            const opts = options || {};
+            const revertEditing = Boolean(opts.revertEditing);
+            const keepBuildType = Boolean(opts.keepBuildType);
+            const silent = Boolean(opts.silent);
+            syncInputsToDraft();
+            const partRows = Array.isArray(stockDraft.buildParts) ? stockDraft.buildParts : [];
+            const wasAlreadyEmpty = !editingStockQueueId &&
+                !isStockDraftMeaningful(stockDraft) &&
+                partRows.length <= 1 &&
+                !stockDraft.priceCustom &&
+                String(stockDraft.buildType || STOCK_BUILD_TYPE_OPTIONS[0]) === String(STOCK_BUILD_TYPE_OPTIONS[0]);
+
+            if (revertEditing && editingStockQueueId && editingStockOriginal) {
+                const idx = stockBuildQueue.findIndex((x) => x.queueId === editingStockQueueId);
+                if (idx >= 0) {
+                    stockBuildQueue[idx] = createEmptyStockDraft(editingStockOriginal);
                     saveStockBuildQueue(stockBuildQueue);
-                    const entryPayload = Object.assign({}, entry, { buildSource: 'stock', ticketCategory: 'build' });
-                    if (shouldAutoLogRecord(buildRecordPayloadFromData(entryPayload, 'stock-queued'))) {
-                        logRecordsToBridge([entryPayload], 'stock-queued');
-                    }
                 }
-                const nextDefaultTech = stockDraft.techAssigned && stockDraft.techAssigned !== 'Unassigned'
-                    ? stockDraft.techAssigned
-                    : (getMyProfileName() || 'Unassigned');
-                stockDraft = createEmptyStockDraft({
-                    branch: stockDraft.branch,
-                    techAssigned: nextDefaultTech,
-                    buildType: stockDraft.buildType,
-                });
-                saveStockDraft(stockDraft);
-                applyDraftToDom();
+            }
+            if (stockAutoLogTimer) {
+                clearTimeout(stockAutoLogTimer);
+                stockAutoLogTimer = null;
+            }
+            lastStockAutoDigest = '';
+            editingStockQueueId = null;
+            editingStockOriginal = null;
+            editingStockOriginalSig = '';
+            if (stockPresetSaveRow) stockPresetSaveRow.hidden = true;
+            const nextDefaultTech = stockDraft.techAssigned && stockDraft.techAssigned !== 'Unassigned'
+                ? stockDraft.techAssigned
+                : (getMyProfileName() || 'Unassigned');
+            stockDraft = createEmptyStockDraft({
+                branch: stockDraft.branch,
+                techAssigned: nextDefaultTech,
+                buildType: keepBuildType ? stockDraft.buildType : undefined,
+            });
+            if (shadow && shadow.activeElement && shadow.activeElement.hasAttribute && shadow.activeElement.hasAttribute('data-stock-key')) {
+                try { shadow.activeElement.blur(); } catch (_) {}
+            }
+            saveStockDraftSavedSig('');
+            saveStockDraft(stockDraft);
+            applyDraftToDom();
+            renderQueueUi();
+            emitChange();
+            notifyStockControllers(api);
+            if (!silent) {
+                if (revertEditing) {
+                    showNotice('Edits Discarded', 'Reverted queued slot and cleared the stock build form.');
+                } else if (wasAlreadyEmpty) {
+                    showNotice('Already Blank', 'The stock build form is already empty.');
+                } else {
+                    showNotice('Stock Build Cleared', 'Cleared the active stock build draft.');
+                }
+            }
+        }
+
+        function addCurrentDraftToQueue() {
+            syncInputsToDraft();
+            if (editingStockQueueId) {
+                const idx = stockBuildQueue.findIndex((x) => x.queueId === editingStockQueueId);
+                if (idx >= 0) {
+                    stockBuildQueue[idx] = createEmptyStockDraft(stockDraft);
+                    saveStockBuildQueue(stockBuildQueue);
+                }
+                editingStockQueueId = null;
+                editingStockOriginal = null;
+                editingStockOriginalSig = '';
+            } else {
+                const entry = createEmptyStockDraft(Object.assign({}, stockDraft, {
+                    queueId: 'sq-' + Math.random().toString(36).slice(2, 9),
+                    ticketId: String(stockDraft.ticketId || '').trim() || generateStockBuildId(),
+                    createdAt: new Date().toISOString(),
+                }));
+                stockBuildQueue.push(entry);
+                saveStockBuildQueue(stockBuildQueue);
+                const entryPayload = Object.assign({}, entry, { buildSource: 'stock', ticketCategory: 'build' });
+                if (shouldAutoLogRecord(buildRecordPayloadFromData(entryPayload, 'stock-queued'))) {
+                    logRecordsToBridge([entryPayload], 'stock-queued');
+                }
+            }
+            executeClearDraft({ keepBuildType: true, silent: true });
+            const totalPages = Math.ceil(stockBuildQueue.length / STOCK_TICKETS_PER_PAGE);
+            showNotice('Added to Stock Sheet', stockBuildQueue.length + ' ticket' + (stockBuildQueue.length === 1 ? '' : 's') + ' queued across ' + totalPages + ' page' + (totalPages === 1 ? '' : 's') + ' (3 per page).');
+        }
+
+        function saveDraftDirectly(silent) {
+            syncInputsToDraft();
+            if (!editingStockQueueId && !isStockDraftMeaningful(stockDraft)) {
+                if (!silent) {
+                    showNotice('Draft Blank', 'Nothing to save yet — enter build details, parts, or chassis first.');
+                }
+                return false;
+            }
+            const label = String(stockDraft.device || '').trim() || String(stockDraft.ticketId || '').trim() || 'Stock Build';
+            if (editingStockQueueId) {
+                const idx = stockBuildQueue.findIndex((x) => x.queueId === editingStockQueueId);
+                if (idx >= 0) {
+                    stockBuildQueue[idx] = createEmptyStockDraft(stockDraft);
+                    saveStockBuildQueue(stockBuildQueue);
+                }
+                editingStockOriginal = createEmptyStockDraft(stockDraft);
+                editingStockOriginalSig = getStockDraftContentSignature(editingStockOriginal);
                 renderQueueUi();
-                emitChange();
-                notifyStockControllers(api);
-                const totalPages = Math.ceil(stockBuildQueue.length / STOCK_TICKETS_PER_PAGE);
-                showNotice('Added to Stock Sheet', stockBuildQueue.length + ' ticket' + (stockBuildQueue.length === 1 ? '' : 's') + ' queued across ' + totalPages + ' page' + (totalPages === 1 ? '' : 's') + ' (3 per page).');
+            } else {
+                saveStockDraft(stockDraft);
+            }
+            markDraftSaved();
+            const draftSnap = Object.assign({}, createEmptyStockDraft(stockDraft), {
+                buildSource: 'stock',
+                ticketCategory: 'build',
+            });
+            const payload = buildRecordPayloadFromData(draftSnap, 'stock-draft');
+            if (shouldAutoLogRecord(payload)) {
+                lastStockAutoDigest = JSON.stringify([
+                    payload.recordKey,
+                    payload.branch,
+                    payload.tech,
+                    payload.device,
+                    payload.serial,
+                    payload.description,
+                    payload.price,
+                    payload.parts,
+                ]);
+                logRecordsToBridge([draftSnap], 'stock-draft');
+            }
+            emitChange();
+            notifyStockControllers(api);
+            if (!silent) {
+                if (editingStockQueueId) {
+                    showNotice('Queued Build Saved', 'Saved changes to queued ticket "' + label + '".');
+                } else {
+                    showNotice('Draft Saved', 'Stock build draft "' + label + '" saved.');
+                }
+            }
+            return true;
+        }
+
+        function requestClearDraft() {
+            if (!hasUnsavedDraftChanges() || !stockClearGuardEl || !stockClearGuardSubEl) {
+                executeClearDraft();
+                return;
+            }
+            const label = String(stockDraft.device || '').trim() || String(stockDraft.ticketId || '').trim() || 'current draft';
+            if (editingStockQueueId) {
+                if (stockClearGuardTitleEl) stockClearGuardTitleEl.textContent = 'Unsaved Changes to Queued Build';
+                stockClearGuardSubEl.textContent = 'You edited queued stock ticket "' + label + '". Save your edits, keep them on the sheet, or discard them before clearing?';
+                if (stockClearSaveDraftBtn) {
+                    stockClearSaveDraftBtn.textContent = 'Save Changes';
+                    stockClearSaveDraftBtn.hidden = false;
+                }
+                if (stockClearSaveDraftClearBtn) {
+                    stockClearSaveDraftClearBtn.hidden = true;
+                }
+                if (stockClearSaveBtn) stockClearSaveBtn.textContent = 'Keep Edits & Clear';
+                if (stockClearDiscardBtn) stockClearDiscardBtn.textContent = 'Discard Edits & Clear';
+            } else {
+                if (stockClearGuardTitleEl) stockClearGuardTitleEl.textContent = 'Clear Unsaved Stock Build?';
+                stockClearGuardSubEl.textContent = 'Your active draft "' + label + '" has not been saved or added to the Stock Sheet yet. Save to draft first or clear it anyway?';
+                if (stockClearSaveDraftBtn) {
+                    stockClearSaveDraftBtn.textContent = 'Save to Draft';
+                    stockClearSaveDraftBtn.hidden = false;
+                }
+                if (stockClearSaveDraftClearBtn) {
+                    stockClearSaveDraftClearBtn.textContent = 'Save Draft & Clear';
+                    stockClearSaveDraftClearBtn.hidden = false;
+                }
+                if (stockClearSaveBtn) stockClearSaveBtn.textContent = 'Add to Sheet & Clear';
+                if (stockClearDiscardBtn) stockClearDiscardBtn.textContent = 'Clear Without Saving';
+            }
+            stockClearGuardEl.hidden = false;
+            if (stockClearCancelBtn) {
+                requestAnimationFrame(() => { try { stockClearCancelBtn.focus(); } catch (_) {} });
+            }
+        }
+
+        if (stockAddBtn) {
+            stockAddBtn.addEventListener('click', addCurrentDraftToQueue);
+        }
+        if (stockSaveDraftBtn) {
+            stockSaveDraftBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                saveDraftDirectly();
+            });
+        }
+        if (stockClearDraftBtn) {
+            stockClearDraftBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                requestClearDraft();
             });
         }
         if (stockNewBlankBtn) {
             stockNewBlankBtn.addEventListener('click', () => {
-                editingStockQueueId = null;
-                const nextDefaultTech = stockDraft.techAssigned && stockDraft.techAssigned !== 'Unassigned'
-                    ? stockDraft.techAssigned
-                    : (getMyProfileName() || 'Unassigned');
-                stockDraft = createEmptyStockDraft({
-                    branch: stockDraft.branch,
-                    techAssigned: nextDefaultTech,
-                });
-                saveStockDraft(stockDraft);
-                applyDraftToDom();
-                renderQueueUi();
-                emitChange();
-                notifyStockControllers(api);
+                requestClearDraft();
+            });
+        }
+        if (stockClearCancelBtn) {
+            stockClearCancelBtn.addEventListener('click', closeClearGuard);
+        }
+        if (stockClearGuardEl) {
+            stockClearGuardEl.addEventListener('click', (e) => {
+                if (e.target === stockClearGuardEl) closeClearGuard();
+            });
+        }
+        if (stockClearSaveDraftBtn) {
+            stockClearSaveDraftBtn.addEventListener('click', () => {
+                closeClearGuard();
+                saveDraftDirectly();
+            });
+        }
+        if (stockClearSaveDraftClearBtn) {
+            stockClearSaveDraftClearBtn.addEventListener('click', () => {
+                const label = String(stockDraft.device || '').trim() || String(stockDraft.ticketId || '').trim() || 'current draft';
+                closeClearGuard();
+                saveDraftDirectly(true);
+                executeClearDraft({ keepBuildType: true, silent: true });
+                showNotice('Draft Saved & Cleared', 'Stock build draft "' + label + '" saved to drafts & history, and cleared the form.');
+            });
+        }
+        if (stockClearSaveBtn) {
+            stockClearSaveBtn.addEventListener('click', () => {
+                const wasEditing = Boolean(editingStockQueueId);
+                closeClearGuard();
+                if (wasEditing) {
+                    executeClearDraft({ silent: true });
+                    showNotice('Changes Kept', 'Kept edits on the queued ticket and cleared the form.');
+                } else {
+                    addCurrentDraftToQueue();
+                }
+            });
+        }
+        if (stockClearDiscardBtn) {
+            stockClearDiscardBtn.addEventListener('click', () => {
+                const wasEditing = Boolean(editingStockQueueId);
+                closeClearGuard();
+                executeClearDraft({ revertEditing: wasEditing });
             });
         }
         if (stockClearSheetBtn) {
@@ -19569,6 +19984,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 stockClearSheetBtn.textContent = 'Clear Sheet';
                 stockBuildQueue = [];
                 editingStockQueueId = null;
+                editingStockOriginal = null;
+                editingStockOriginalSig = '';
                 saveStockBuildQueue([]);
                 renderQueueUi();
                 emitChange();
@@ -19629,6 +20046,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 };
                 stockPresets = [newPreset].concat(stockPresets.filter((x) => x.name.toLowerCase() !== name.toLowerCase()));
                 saveLocalStockPresets(stockPresets);
+                markDraftSaved();
                 renderPresetOptions(newPreset.id);
                 if (stockPresetSaveRow) stockPresetSaveRow.hidden = true;
                 try {
@@ -19664,6 +20082,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 }));
                 applyDraftToDom();
                 persistDraftAndSlot();
+                if (!editingStockQueueId) markDraftSaved();
                 emitChange();
                 showNotice('Build Kit Loaded', 'Applied "' + kit.name + '" to active Stock draft.');
             });
@@ -19703,11 +20122,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         if (!validItems.length) throw new Error('No ticket entries found in JSON file.');
                         if (validItems.length === 1 && stockBuildQueue.length === 0) {
                             const one = validItems[0];
+                            editingStockQueueId = null;
+                            editingStockOriginal = null;
+                            editingStockOriginalSig = '';
                             stockDraft = createEmptyStockDraft(Object.assign({}, one, {
                                 buildParts: one.buildParts || one.parts,
                                 ticketId: one.ticketId || generateStockBuildId(),
                             }));
                             saveStockDraft(stockDraft);
+                            saveStockDraftSavedSig(getStockDraftContentSignature(stockDraft));
                             applyDraftToDom();
                             renderQueueUi();
                             emitChange();
@@ -19749,12 +20172,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             syncInputsToDraft();
             const q = stockBuildQueue.slice();
             if (q.length === 0) {
-                actionFn([createEmptyStockDraft(stockDraft)]);
+                actionFn([createEmptyStockDraft(stockDraft)], true);
                 return;
             }
             const hasDraft = !editingStockQueueId && isStockDraftMeaningful(stockDraft);
             if (!hasDraft || !stockGuardEl || !stockGuardSubEl) {
-                actionFn(q);
+                actionFn(q, Boolean(editingStockQueueId));
                 return;
             }
             pendingStockAction = actionFn;
@@ -19779,7 +20202,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 const fn = pendingStockAction;
                 pendingStockAction = null;
                 stockGuardEl.hidden = true;
-                if (typeof fn === 'function') fn(stockBuildQueue.slice());
+                if (typeof fn === 'function') fn(stockBuildQueue.slice(), false);
             });
         }
         if (stockGuardAddGoBtn && stockGuardEl) {
@@ -19799,12 +20222,13 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     techAssigned: stockDraft.techAssigned,
                     buildType: stockDraft.buildType,
                 });
+                saveStockDraftSavedSig('');
                 saveStockDraft(stockDraft);
                 applyDraftToDom();
                 renderQueueUi();
                 emitChange();
                 notifyStockControllers(api);
-                if (typeof fn === 'function') fn(stockBuildQueue.slice());
+                if (typeof fn === 'function') fn(stockBuildQueue.slice(), false);
             });
         }
 
@@ -19828,7 +20252,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     applyDraftToDom();
                 } else if (editingStockQueueId) {
                     const updatedItem = stockBuildQueue.find((x) => x.queueId === editingStockQueueId);
-                    if (!updatedItem) editingStockQueueId = null;
+                    if (!updatedItem) {
+                        editingStockQueueId = null;
+                        editingStockOriginal = null;
+                        editingStockOriginalSig = '';
+                    }
                 }
                 renderQueueUi();
                 emitChange();
@@ -19861,17 +20289,22 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     _ticketType: 'Stock Build Ticket',
                 });
             },
-            isGuardOpen: () => Boolean(stockGuardEl && !stockGuardEl.hidden),
-            closeGuard: () => { if (stockGuardEl) stockGuardEl.hidden = true; },
+            isGuardOpen: () => Boolean((stockGuardEl && !stockGuardEl.hidden) || (stockClearGuardEl && !stockClearGuardEl.hidden)),
+            closeGuard: () => {
+                if (stockGuardEl) stockGuardEl.hidden = true;
+                if (stockClearGuardEl) stockClearGuardEl.hidden = true;
+                pendingStockAction = null;
+            },
             handlePreview: () => resolveWithPrompt((items) => previewStockSheet(items)),
-            handleExport: () => resolveWithPrompt((items) => {
+            handleExport: () => resolveWithPrompt((items, includedDraft) => {
                 if (exportStockSheetJson(items)) {
+                    if (includedDraft) markDraftSaved();
                     const pages = paginateStockTickets(items, STOCK_TICKETS_PER_PAGE).length;
                     logRecordsToBridge(items.map((x) => Object.assign({}, x, { buildSource: 'stock', ticketCategory: 'build' })), 'stock-json');
                     showNotice('Exported Stock JSON', 'Downloaded ' + items.length + ' stock ticket(s) across ' + pages + ' page(s) and logged to JSON.');
                 }
             }),
-            handleSavePng: (presetOverride) => resolveWithPrompt(async (items) => {
+            handleSavePng: (presetOverride) => resolveWithPrompt(async (items, includedDraft) => {
                 try {
                     const presetKey = presetOverride || getEffectiveStockPngPresetKey();
                     const pages = paginateStockTickets(items, STOCK_TICKETS_PER_PAGE);
@@ -19879,15 +20312,17 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         const blob = await buildStockSheetImageBlob(items, presetKey, p);
                         downloadBlobFile(blob, 'wizz-stock-build-page-' + (p + 1) + '-of-' + pages.length + '.png');
                     }
+                    if (includedDraft) markDraftSaved();
                     logRecordsToBridge(items.map((x) => Object.assign({}, x, { buildSource: 'stock', ticketCategory: 'build' })), 'stock-png');
                     showNotice('PNG Saved', 'Downloaded ' + pages.length + ' Stock Sheet PNG' + (pages.length > 1 ? 's' : '') + '.');
                 } catch (err) {
                     showNotice('PNG Export Failed', String(err && err.message ? err.message : err));
                 }
             }),
-            handlePrint: () => resolveWithPrompt((items) => {
+            handlePrint: () => resolveWithPrompt((items, includedDraft) => {
                 const pages = paginateStockTickets(items, STOCK_TICKETS_PER_PAGE).length;
                 printStockSheet(items);
+                if (includedDraft) markDraftSaved();
                 logRecordsToBridge(items.map((x) => Object.assign({}, x, { buildSource: 'stock', ticketCategory: 'build' })), 'stock-print');
                 showNotice('Printing Stock Sheet', 'Sent ' + items.length + ' stock ticket(s) on ' + pages + ' page(s) (3 per page) to printer.');
             }),
@@ -21144,6 +21579,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     visibleKeys.add(dk);
                     if (cb.checked) checkedKeys.add(dk);
                 });
+                if (normalizeDisclaimerChoice(targetObj.disclaimerChoice) === 'no' && checkedKeys.size === 0) {
+                    targetObj[key] = [];
+                    return;
+                }
                 if (visibleKeys.size > 0) {
                     const prev = Array.isArray(targetObj[key]) ? targetObj[key] : [];
                     const keptOther = prev.filter((k) => !visibleKeys.has(k));
@@ -21284,7 +21723,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 });
                 labelHead.append(lab, swapBtn);
                 row.appendChild(labelHead);
-            } else if (type !== 'switch' && type !== 'equipment' && type !== 'tri-check') {
+            } else if (type !== 'switch' && type !== 'equipment' && type !== 'tri-check' && type !== 'disclaimers') {
                 const lab = document.createElement('label');
                 lab.textContent = label;
                 row.appendChild(lab);
@@ -21369,6 +21808,24 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
 
             if (type === 'disclaimers') {
+                row.className = 'field-row full disclaimer-gate-card';
+
+                const gateHead = document.createElement('div');
+                gateHead.className = 'disclaimer-gate-head';
+                const gateTitle = document.createElement('span');
+                gateTitle.className = 'disclaimer-gate-title';
+                gateTitle.textContent = label;
+                const gateHeadRight = document.createElement('div');
+                gateHeadRight.className = 'disclaimer-gate-head-right';
+                const noDiscBtn = document.createElement('button');
+                noDiscBtn.type = 'button';
+                noDiscBtn.className = 'disclaimer-none-btn';
+                noDiscBtn.textContent = 'No Disclaimers';
+                const gateStatus = document.createElement('span');
+                gateStatus.className = 'disclaimer-gate-status';
+                gateHeadRight.append(noDiscBtn, gateStatus);
+                gateHead.append(gateTitle, gateHeadRight);
+
                 const dropdown = document.createElement('div');
                 dropdown.className = 'disclaimer-dropdown';
                 dropdown.setAttribute('data-key', key);
@@ -21376,6 +21833,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 const trigger = document.createElement('button');
                 trigger.type = 'button';
                 trigger.className = 'disclaimer-dropdown-btn';
+                trigger.setAttribute('aria-label', 'Select repair service disclaimers');
                 const triggerLabel = document.createElement('span');
                 triggerLabel.className = 'disclaimer-dropdown-label';
                 const arrow = document.createElement('span');
@@ -21386,24 +21844,69 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 const menu = document.createElement('div');
                 menu.className = 'disclaimer-dropdown-menu';
                 menu.hidden = true;
+
+                const gateNote = document.createElement('div');
+                gateNote.className = 'disclaimer-gate-note';
+
                 let showAllCategories = false;
+                let pulseTimer = null;
 
                 const updateTriggerText = () => {
                     const cat = normalizeDisclaimerCategory(unifiedValues.category);
                     const selectedKeys = Array.isArray(unifiedValues[key]) ? unifiedValues[key] : [];
+                    let choice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
+                    if (!choice && selectedKeys.length > 0) {
+                        choice = 'yes';
+                        unifiedValues.disclaimerChoice = 'yes';
+                    }
+
                     const selectedTitles = REPAIR_DISCLAIMERS
                         .filter((d) => selectedKeys.includes(d.key))
                         .map((d) => d.title);
-                    triggerLabel.textContent = selectedTitles.length
+                    const count = selectedTitles.length;
+                    triggerLabel.textContent = count > 0
                         ? selectedTitles.join(', ')
-                        : ('Select ' + cat + ' disclaimers...');
-                    triggerLabel.classList.toggle('placeholder', selectedTitles.length === 0);
+                        : (choice === 'no'
+                            ? ('Add ' + cat + ' disclaimers later (optional)...')
+                            : ('Select ' + cat + ' disclaimers...'));
+                    triggerLabel.classList.toggle('placeholder', count === 0);
+
+                    const isExplicitNone = (choice === 'no' && count === 0);
+                    noDiscBtn.hidden = isExplicitNone;
+                    noDiscBtn.title = count > 0
+                        ? 'Clear selected disclaimers and proceed without disclaimers'
+                        : 'Proceed without repair disclaimers for this ticket';
+
+                    row.classList.toggle('is-selected', count > 0);
+                    row.classList.toggle('is-skipped', isExplicitNone);
+                    row.classList.toggle('is-attention', count === 0 && choice !== 'no');
+                    gateStatus.classList.toggle('is-done', count > 0);
+                    gateStatus.classList.toggle('is-skipped', isExplicitNone);
+
+                    if (count > 0) {
+                        gateStatus.textContent = count + ' selected';
+                        gateNote.hidden = true;
+                    } else if (choice === 'no') {
+                        gateStatus.textContent = 'No disclaimers';
+                        gateNote.textContent = 'Proceeding without disclaimers — you can still pick one above anytime.';
+                        gateNote.hidden = false;
+                    } else if (choice === 'yes') {
+                        gateStatus.textContent = 'Pick disclaimers';
+                        gateNote.textContent = 'Check any disclaimers that apply from the menu above.';
+                        gateNote.hidden = false;
+                    } else {
+                        gateStatus.textContent = 'None added yet';
+                        gateNote.textContent = 'Choose any disclaimers that apply, or leave blank to proceed without them.';
+                        gateNote.hidden = false;
+                    }
                 };
 
                 const renderMenuOptions = (pruneToCategory = false) => {
                     const activeCat = normalizeDisclaimerCategory(unifiedValues.category);
                     const catList = getDisclaimersForCategory(activeCat, false);
-                    if (pruneToCategory && !showAllCategories && Array.isArray(unifiedValues[key]) && unifiedValues[key].length) {
+                    if (normalizeDisclaimerChoice(unifiedValues.disclaimerChoice) === 'no') {
+                        unifiedValues[key] = [];
+                    } else if (pruneToCategory && !showAllCategories && Array.isArray(unifiedValues[key]) && unifiedValues[key].length) {
                         const allowedKeys = new Set(catList.map((d) => d.key));
                         const filtered = unifiedValues[key].filter((k) => allowedKeys.has(k));
                         if (filtered.length !== unifiedValues[key].length) {
@@ -21453,6 +21956,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                             const prevKeys = Array.isArray(unifiedValues[key]) ? unifiedValues[key] : [];
                             const keptOther = prevKeys.filter((k) => !visibleKeys.has(k));
                             unifiedValues[key] = [...keptOther, ...Array.from(visibleChecked)];
+                            if (unifiedValues[key].length > 0 && normalizeDisclaimerChoice(unifiedValues.disclaimerChoice) !== 'yes') {
+                                unifiedValues.disclaimerChoice = 'yes';
+                                if (onManualEdit) onManualEdit('disclaimerChoice');
+                            }
                             updateTriggerText();
                             if (onManualEdit) onManualEdit(key);
                         });
@@ -21477,6 +21984,39 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
                 renderMenuOptions(false);
                 container._refreshDisclaimerOptions = renderMenuOptions;
+                container._focusDisclaimerCard = (shouldPulse, openMenu) => {
+                    if (openMenu) {
+                        menu.hidden = false;
+                        trigger.classList.add('open');
+                        const firstCb = menu.querySelector('input[type="checkbox"]');
+                        try { (firstCb || trigger).focus(); } catch (_) {}
+                    } else {
+                        try { trigger.focus(); } catch (_) {}
+                    }
+                    if (shouldPulse) {
+                        row.classList.remove('is-pulsing');
+                        void row.offsetWidth;
+                        row.classList.add('is-pulsing');
+                        if (pulseTimer) clearTimeout(pulseTimer);
+                        pulseTimer = setTimeout(() => {
+                            row.classList.remove('is-pulsing');
+                            pulseTimer = null;
+                        }, 850);
+                    }
+                };
+                noDiscBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    unifiedValues.disclaimerChoice = 'no';
+                    unifiedValues[key] = [];
+                    unifiedValues.disclaimerAcceptance = null;
+                    menu.hidden = true;
+                    trigger.classList.remove('open');
+                    renderMenuOptions(false);
+                    if (onManualEdit) {
+                        onManualEdit('disclaimerChoice');
+                        onManualEdit(key);
+                    }
+                });
                 trigger.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const willOpen = menu.hidden;
@@ -21485,7 +22025,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 });
                 menu.addEventListener('click', (e) => e.stopPropagation());
                 dropdown.append(trigger, menu);
-                row.appendChild(dropdown);
+                row.append(gateHead, dropdown, gateNote);
                 container.appendChild(row);
                 return;
             }
@@ -21696,7 +22236,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             toBranch: '',
             sentToTechnician: 'Unassigned',
             hideAttBox: true,
+            disclaimerChoice: '',
             disclaimers: [],
+            disclaimerAcceptance: null,
             equipmentItems: null,
             buildParts: [{ part: '', serial: '', qty: '', price: '', extended: '' }],
             diagnosticFee: '',
@@ -21746,8 +22288,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
             const fieldsToSave = {};
             const keysToCheck = new Set(Array.from(userEditedKeys));
+            if (normalizeDisclaimerChoice(unifiedValues.disclaimerChoice) || userEditedKeys.has('disclaimerChoice')) {
+                keysToCheck.add('disclaimerChoice');
+            }
             if ((Array.isArray(unifiedValues.disclaimers) && unifiedValues.disclaimers.length > 0) || userEditedKeys.has('disclaimers')) {
                 keysToCheck.add('disclaimers');
+            }
+            const activeDiscAcc = getMatchingDisclaimerAcceptance(unifiedValues, unifiedValues.disclaimerAcceptance, sessionTicketId);
+            if (activeDiscAcc || userEditedKeys.has('disclaimerAcceptance')) {
+                keysToCheck.add('disclaimerAcceptance');
             }
             if (String(unifiedValues.workDone || '').trim() || userEditedKeys.has('workDone')) {
                 keysToCheck.add('workDone');
@@ -21768,11 +22317,15 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
             keysToCheck.forEach((k) => {
                 if (!k || k.startsWith('__') || k === 'ticketId') return;
-                if (k === 'disclaimers') {
+                if (k === 'disclaimerChoice') {
+                    fieldsToSave.disclaimerChoice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
+                } else if (k === 'disclaimers') {
                     const cleanList = Array.isArray(unifiedValues.disclaimers)
                         ? unifiedValues.disclaimers.filter((dk) => VALID_DISCLAIMER_KEYS.has(dk))
                         : [];
                     fieldsToSave.disclaimers = Array.from(new Set(cleanList));
+                } else if (k === 'disclaimerAcceptance') {
+                    fieldsToSave.disclaimerAcceptance = activeDiscAcc || null;
                 } else if (k === 'equipmentItems') {
                     fieldsToSave.equipmentItems = sanitizeEquipmentItems(unifiedValues.equipmentItems);
                 } else if (k === 'buildParts') {
@@ -21853,11 +22406,16 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             Object.entries(savedFields).forEach(([k, val]) => {
                 if (!k || k.startsWith('__') || k === 'ticketId') return;
                 userEditedKeys.add(k);
-                if (k === 'disclaimers') {
+                if (k === 'disclaimerChoice') {
+                    unifiedValues.disclaimerChoice = normalizeDisclaimerChoice(val);
+                    if (unifiedValues.disclaimerChoice === 'no') unifiedValues.disclaimers = [];
+                } else if (k === 'disclaimers') {
                     const cleanList = Array.isArray(val)
                         ? val.filter((dk) => VALID_DISCLAIMER_KEYS.has(dk))
                         : [];
                     unifiedValues.disclaimers = Array.from(new Set(cleanList));
+                } else if (k === 'disclaimerAcceptance') {
+                    unifiedValues.disclaimerAcceptance = sanitizeDisclaimerAcceptance(val);
                 } else if (k === 'equipmentItems') {
                     unifiedValues.equipmentItems = Array.isArray(val) && val.length > 0
                         ? sanitizeEquipmentItems(val)
@@ -21876,9 +22434,29 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 applied = true;
             });
 
+            if (!normalizeDisclaimerChoice(unifiedValues.disclaimerChoice)) {
+                if (Array.isArray(unifiedValues.disclaimers) && unifiedValues.disclaimers.length > 0) {
+                    unifiedValues.disclaimerChoice = 'yes';
+                } else if (!Object.prototype.hasOwnProperty.call(savedFields, 'disclaimerChoice') && Object.prototype.hasOwnProperty.call(savedFields, 'disclaimers')) {
+                    unifiedValues.disclaimerChoice = 'no';
+                }
+            }
+            if (normalizeDisclaimerChoice(unifiedValues.disclaimerChoice) === 'no') {
+                unifiedValues.disclaimers = [];
+            }
+            const expectedAccTicketId = hasRealSessionId ? sessionTicketId : '';
+            const restoredDiscAcc = getMatchingDisclaimerAcceptance(unifiedValues, unifiedValues.disclaimerAcceptance, expectedAccTicketId);
+            unifiedValues.disclaimerAcceptance = restoredDiscAcc
+                ? (!hasRealSessionId && sessionTicketId && restoredDiscAcc.ticketId !== sessionTicketId
+                    ? Object.assign({}, restoredDiscAcc, { ticketId: sessionTicketId })
+                    : restoredDiscAcc)
+                : null;
+
             if (applyToDom) {
+                bridgeDisclaimerAcceptance = unifiedValues.disclaimerAcceptance;
+                lastBridgeDisclaimerKey = getDisclaimerAcceptanceDigestKey(bridgeDisclaimerAcceptance);
                 restoredKeys.forEach((k) => {
-                    if (k === 'disclaimers' || k === 'equipmentItems' || k === 'buildParts' || k === 'diagnosticFee' || k === 'serviceCharge' || k === 'chargeNote' || k === 'hasCrmChargeForm' || k === 'hideAttBox') {
+                    if (k === 'disclaimerChoice' || k === 'disclaimers' || k === 'disclaimerAcceptance' || k === 'equipmentItems' || k === 'buildParts' || k === 'diagnosticFee' || k === 'serviceCharge' || k === 'chargeNote' || k === 'hasCrmChargeForm' || k === 'hideAttBox') {
                         return;
                     }
                     if (typeof applyFieldToDom === 'function') applyFieldToDom(k, unifiedValues[k]);
@@ -21897,6 +22475,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 if (typeof renderSendBarState === 'function') renderSendBarState();
                 if (typeof refreshPrintDisclaimerHint === 'function') refreshPrintDisclaimerHint();
                 if (typeof refreshSummaryStrip === 'function') refreshSummaryStrip();
+                if (typeof renderSigBridgeUi === 'function') renderSigBridgeUi();
             }
             return applied;
         }
@@ -22280,32 +22859,108 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 box-shadow: 0 0 0 2px var(--th-accent-soft, rgba(245, 196, 81, 0.18));
             }
             .field-row input.price-input { font-family: ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--th-accent-text); }
+            .disclaimer-gate-card {
+                padding: 14px 15px;
+                margin-bottom: 4px;
+                border-radius: calc(var(--th-btn-radius, 7px) + 2px);
+                border: 2px solid var(--th-accent-border, rgba(245, 196, 81, 0.55));
+                background: var(--th-accent-soft, rgba(245, 196, 81, 0.1));
+                gap: 9px;
+                transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+            }
+            .disclaimer-gate-card.is-attention {
+                border-color: var(--th-accent, #f5c451);
+                background: var(--th-accent-soft, rgba(245, 196, 81, 0.12));
+            }
+            .disclaimer-gate-card.is-selected {
+                border-color: rgba(52, 211, 153, 0.65);
+                background: rgba(16, 185, 129, 0.09);
+            }
+            .disclaimer-gate-card.is-skipped {
+                border-color: var(--th-line, rgba(255,255,255,0.22));
+                background: var(--th-surface, #202025);
+            }
+            .disclaimer-gate-card.is-pulsing {
+                box-shadow: 0 0 0 3px var(--th-accent, #f5c451), 0 10px 26px rgba(0, 0, 0, 0.35);
+            }
+            .disclaimer-gate-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+            .disclaimer-gate-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
+            .disclaimer-none-btn {
+                min-height: 0; padding: 3px 9px; font-size: 11px; font-weight: 700; line-height: 1.25;
+                border-radius: 6px; border: 1px solid var(--th-line, rgba(255,255,255,0.22));
+                background: var(--th-input-bg, #232329); color: var(--th-text, #f4f4f5);
+                cursor: pointer; white-space: nowrap;
+                transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+            }
+            .disclaimer-none-btn:hover {
+                border-color: var(--th-accent, #f5c451);
+                background: var(--th-input-focus-bg, var(--th-hover));
+                color: var(--th-accent-text, #fde68a);
+            }
+            .disclaimer-none-btn:focus-visible {
+                outline: 2px solid var(--th-accent, #f5c451);
+                outline-offset: 1px;
+            }
+            .disclaimer-none-btn[hidden] { display: none; }
+            .disclaimer-gate-title {
+                font-size: 13.5px !important; font-weight: 800 !important;
+                text-transform: uppercase; letter-spacing: 0.04em !important;
+                color: var(--th-accent-text, #fde68a) !important;
+            }
+            .disclaimer-gate-card.is-selected .disclaimer-gate-title { color: #6ee7b7 !important; }
+            .disclaimer-gate-card.is-skipped .disclaimer-gate-title { color: var(--th-text, #f4f4f5) !important; }
+            .disclaimer-gate-status {
+                font-size: 11.5px; font-weight: 700;
+                padding: 2px 8px; border-radius: 6px;
+                border: 1px solid var(--th-accent-border, rgba(245, 196, 81, 0.45));
+                background: rgba(0, 0, 0, 0.22);
+                color: var(--th-accent-text, #fde68a);
+                font-family: ui-monospace, Menlo, monospace;
+                white-space: nowrap;
+            }
+            .disclaimer-gate-status.is-done {
+                border-color: rgba(52, 211, 153, 0.55);
+                background: rgba(16, 185, 129, 0.14);
+                color: #34d399;
+            }
+            .disclaimer-gate-status.is-skipped {
+                border-color: var(--th-line, rgba(255,255,255,0.2));
+                color: var(--th-muted, #a1a1aa);
+            }
+            .disclaimer-gate-note { font-size: 12px; line-height: 1.4; color: var(--th-text, #e4e4e7); opacity: 0.88; }
+            .disclaimer-gate-card.is-skipped .disclaimer-gate-note { color: var(--th-muted, #a1a1aa); opacity: 1; }
+            .disclaimer-gate-note[hidden] { display: none; }
             .disclaimer-dropdown { position: relative; }
-            .disclaimer-dropdown-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--th-input-bg); color: var(--th-text); border: 1px solid var(--th-line); border-radius: var(--th-btn-radius); padding: 7px 9px; text-align: left; font-weight: 400; }
-            .disclaimer-dropdown-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-            .disclaimer-dropdown-label.placeholder { color: var(--th-muted); }
-            .disclaimer-dropdown-menu { margin-top: 5px; background: var(--th-surface); border: 1px solid var(--th-accent-border); border-radius: var(--th-btn-radius); padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+            .disclaimer-dropdown-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--th-input-bg); color: var(--th-text); border: 1.5px solid var(--th-accent-border, var(--th-line)); border-radius: var(--th-btn-radius); padding: 10px 12px; min-height: 44px; text-align: left; font-weight: 600; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+            .disclaimer-dropdown-btn:hover, .disclaimer-dropdown-btn.open { border-color: var(--th-accent, #f5c451); background: var(--th-input-focus-bg, var(--th-hover)); }
+            .disclaimer-gate-card.is-skipped .disclaimer-dropdown-btn { border-color: var(--th-line, rgba(255,255,255,0.22)); }
+            .disclaimer-gate-card.is-skipped .disclaimer-dropdown-btn:hover, .disclaimer-gate-card.is-skipped .disclaimer-dropdown-btn.open { border-color: var(--th-accent, #f5c451); }
+            .disclaimer-dropdown-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+            .disclaimer-dropdown-label.placeholder { color: var(--th-muted); font-weight: 500; }
+            .disclaimer-dropdown-arrow { font-size: 15px; font-weight: 700; flex-shrink: 0; color: var(--th-accent-text, #fde68a); }
+            .disclaimer-dropdown-menu { margin-top: 6px; background: var(--th-solid-bg, var(--th-surface)); border: 1.5px solid var(--th-accent-border); border-radius: var(--th-btn-radius); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
             .disclaimer-dropdown-menu[hidden] { display: none; }
             .disclaimer-menu-bar {
                 display: flex; align-items: center; justify-content: space-between; gap: 8px;
-                padding: 3px 7px 5px; margin-bottom: 2px; border-bottom: 1px solid var(--th-line);
+                padding: 4px 8px 6px; margin-bottom: 2px; border-bottom: 1px solid var(--th-line);
             }
             .disclaimer-menu-cat {
-                font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+                font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
                 color: var(--th-accent-text, #fde68a);
             }
             .disclaimer-menu-all-btn {
-                padding: 2px 7px; font-size: 10px; font-weight: 600;
+                padding: 3px 9px; font-size: 11px; font-weight: 600;
                 border-radius: 5px; border: 1px solid var(--th-line);
                 background: var(--th-input-bg); color: var(--th-muted); cursor: pointer;
             }
             .disclaimer-menu-all-btn:hover { color: var(--th-text); border-color: var(--th-accent-border); }
-            .disclaimer-dropdown-option { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+            .disclaimer-dropdown-option { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
             .disclaimer-dropdown-option:hover { background: var(--th-hover); }
-            .disclaimer-dropdown-option input[type="checkbox"] { margin: 2px 0 0; accent-color: var(--th-accent); }
-            .disclaimer-option-text { display: flex; flex-direction: column; gap: 1px; }
-            .disclaimer-option-title { font-size: 12px; font-weight: 500; }
-            .disclaimer-option-desc { font-size: 10.5px; color: var(--th-muted); }
+            .disclaimer-dropdown-option input[type="checkbox"] { width: 16px; height: 16px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--th-accent); cursor: pointer; }
+            .disclaimer-option-text { display: flex; flex-direction: column; gap: 2px; }
+            .disclaimer-option-title { font-size: 13px; font-weight: 600; }
+            .disclaimer-option-desc { font-size: 11.5px; color: var(--th-muted); line-height: 1.35; }
+
 
             .panel-card {
                 margin: 6px 14px;
@@ -22791,6 +23446,10 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             .stock-cost-sync-btn[hidden] { display: none; }
             .stock-build-panel { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 8px; }
             .stock-build-panel[hidden] { display: none; }
+            .stock-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+            .stock-save-draft-btn, .stock-clear-draft-btn { min-height: 0 !important; padding: 2px 8px; font-size: 10.5px; font-weight: 600; border-radius: 5px; }
+            .stock-save-draft-btn:hover:not(:disabled) { border-color: var(--th-accent-border, rgba(245, 196, 81, 0.55)); color: var(--th-accent-text, #fde68a); }
+            .stock-clear-draft-btn:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
             .stock-section-card {
                 padding: 10px 11px;
                 border-radius: var(--th-btn-radius, 7px);
@@ -23234,6 +23893,355 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             refreshNoCustUi();
         }
 
+        const promptedDisclaimerKeys = new Set();
+        let createUiReady = false;
+        const DISCLAIMER_TIP_MS = 10000;
+        let disclaimerTipWrapper = null;
+        let disclaimerTipBox = null;
+        let disclaimerTipArrow = null;
+        let disclaimerTipTimer = 0;
+
+        function getDisclaimerPromptKey() {
+            if (hasRealSessionId && sessionTicketId) return 'id:' + String(sessionTicketId).trim();
+            return 'session:' + String(sessionTicketId || 'new');
+        }
+
+        function focusDisclaimerCard(shouldPulse = false, openMenu = false) {
+            if (scrollBodyEl) scrollBodyEl.scrollTop = 0;
+            if (fieldsEl && typeof fieldsEl._focusDisclaimerCard === 'function') {
+                requestAnimationFrame(() => {
+                    if (fieldsEl && typeof fieldsEl._focusDisclaimerCard === 'function') {
+                        fieldsEl._focusDisclaimerCard(Boolean(shouldPulse), Boolean(openMenu));
+                    }
+                });
+            }
+        }
+
+        function closeDisclaimerPrompt(markPrompted = true) {
+            if (disclaimerTipTimer) {
+                clearTimeout(disclaimerTipTimer);
+                disclaimerTipTimer = 0;
+            }
+            if (markPrompted) promptedDisclaimerKeys.add(getDisclaimerPromptKey());
+            if (disclaimerTipBox) themedBoxes.delete(disclaimerTipBox);
+            if (disclaimerTipWrapper) closePopoverWrapper(disclaimerTipWrapper);
+            disclaimerTipWrapper = null;
+            disclaimerTipBox = null;
+            disclaimerTipArrow = null;
+        }
+
+        function positionDisclaimerTip() {
+            if (!disclaimerTipWrapper || !disclaimerTipBox || !disclaimerTipWrapper.isConnected) return false;
+            if (box.classList.contains('collapsed') || isStockMode()) return false;
+            const boxRect = box.getBoundingClientRect();
+            if (boxRect.width <= 0 || boxRect.height <= 0) return false;
+
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const pad = 10;
+            const gap = 12;
+            const tipW = Math.max(disclaimerTipBox.offsetWidth || 0, 220);
+            const tipH = Math.max(disclaimerTipBox.offsetHeight || 0, 96);
+            const clampNum = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+            let anchorCenterY = boxRect.top + Math.min(118, Math.max(36, boxRect.height * 0.25));
+            const cardEl = fieldsEl && !fieldsEl.hidden ? fieldsEl.querySelector('.disclaimer-gate-card') : null;
+            if (cardEl) {
+                const cr = cardEl.getBoundingClientRect();
+                if (cr.height > 0 && cr.bottom > boxRect.top && cr.top < boxRect.bottom) {
+                    anchorCenterY = clampNum(cr.top + cr.height / 2, boxRect.top + 32, boxRect.bottom - 32);
+                }
+            }
+
+            const rightSpace = vw - boxRect.right - pad;
+            const leftSpace = boxRect.left - pad;
+            let side = 'right';
+            let leftPos = boxRect.right + gap;
+            let topPos = clampNum(anchorCenterY - tipH / 2, pad, vh - tipH - pad);
+
+            if (rightSpace >= tipW + gap) {
+                side = 'right';
+                leftPos = boxRect.right + gap;
+            } else if (leftSpace >= tipW + gap) {
+                side = 'left';
+                leftPos = boxRect.left - tipW - gap;
+            } else if (boxRect.bottom + gap + tipH <= vh - pad) {
+                side = 'bottom';
+                leftPos = clampNum(boxRect.left + (boxRect.width - tipW) / 2, pad, vw - tipW - pad);
+                topPos = boxRect.bottom + gap;
+            } else if (boxRect.top - gap - tipH >= pad) {
+                side = 'top';
+                leftPos = clampNum(boxRect.left + (boxRect.width - tipW) / 2, pad, vw - tipW - pad);
+                topPos = boxRect.top - tipH - gap;
+            } else {
+                side = 'none';
+                leftPos = clampNum(vw - tipW - pad, pad, vw - tipW - pad);
+                topPos = clampNum(anchorCenterY - tipH / 2, pad, vh - tipH - pad);
+            }
+
+            disclaimerTipWrapper.style.setProperty('left', Math.round(leftPos) + 'px', 'important');
+            disclaimerTipWrapper.style.setProperty('top', Math.round(topPos) + 'px', 'important');
+            disclaimerTipWrapper.style.setProperty('right', 'auto', 'important');
+            disclaimerTipWrapper.style.setProperty('bottom', 'auto', 'important');
+            disclaimerTipWrapper.style.setProperty('visibility', 'visible', 'important');
+
+            if (disclaimerTipArrow) {
+                disclaimerTipArrow.setAttribute('data-side', side);
+                if (side === 'right' || side === 'left') {
+                    const arrowTop = Math.round(clampNum(anchorCenterY - topPos - 5, Math.min(38, Math.max(14, tipH - 24)), tipH - 24));
+                    disclaimerTipArrow.style.top = arrowTop + 'px';
+                    disclaimerTipArrow.style.left = '';
+                } else if (side === 'bottom' || side === 'top') {
+                    const anchorCenterX = boxRect.left + boxRect.width / 2;
+                    const arrowLeft = Math.round(clampNum(anchorCenterX - leftPos - 5, 18, tipW - 28));
+                    disclaimerTipArrow.style.left = arrowLeft + 'px';
+                    disclaimerTipArrow.style.top = '';
+                }
+            }
+            return true;
+        }
+
+        function maybeOpenDisclaimerPrompt() {
+            if (!createUiReady || isStockMode()) return false;
+            if (box.classList.contains('collapsed')) return false;
+            if (disclaimerTipWrapper && disclaimerTipWrapper.isConnected) {
+                positionDisclaimerTip();
+                return true;
+            }
+            if ((guardEl && !guardEl.hidden) ||
+                (historyModalEl && !historyModalEl.hidden) ||
+                (emailModalEl && !emailModalEl.hidden) ||
+                (sigViewerModal && !sigViewerModal.hidden) ||
+                (stockCtrl && typeof stockCtrl.isGuardOpen === 'function' && stockCtrl.isGuardOpen()) ||
+                (chargeWarnWrapper && chargeWarnWrapper.isConnected)) {
+                return false;
+            }
+            const choice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
+            const list = Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : [];
+            if (choice || list.length > 0) return false;
+            const key = getDisclaimerPromptKey();
+            if (promptedDisclaimerKeys.has(key)) return false;
+            promptedDisclaimerKeys.add(key);
+
+            const tWrap = makePopoverWrapper('tm-disclaimer-tip-wrapper', {
+                left: '0px',
+                top: '0px',
+                right: 'auto',
+                bottom: 'auto',
+                visibility: 'hidden',
+            });
+            const tShadow = tWrap.attachShadow({ mode: 'open' });
+            const tipCss = BASE_CSS + `
+                .box.disc-tip-box {
+                    width: 272px;
+                    max-width: calc(100vw - 24px);
+                    overflow: visible;
+                    border: 1.5px solid var(--th-accent, #f5c451);
+                    background-color: var(--th-solid-bg, var(--th-bg, #17171a));
+                    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--th-accent-border, rgba(245, 196, 81, 0.25));
+                    display: flex;
+                    flex-direction: column;
+                }
+                .disc-tip-arrow {
+                    position: absolute;
+                    width: 10px;
+                    height: 10px;
+                    background: var(--th-solid-bg, var(--th-bg, #17171a));
+                    transform: rotate(45deg);
+                    pointer-events: none;
+                }
+                .disc-tip-arrow[data-side="right"] {
+                    left: -6px;
+                    border-left: 1.5px solid var(--th-accent, #f5c451);
+                    border-bottom: 1.5px solid var(--th-accent, #f5c451);
+                }
+                .disc-tip-arrow[data-side="left"] {
+                    right: -6px;
+                    border-top: 1.5px solid var(--th-accent, #f5c451);
+                    border-right: 1.5px solid var(--th-accent, #f5c451);
+                }
+                .disc-tip-arrow[data-side="bottom"] {
+                    top: -6px;
+                    border-top: 1.5px solid var(--th-accent, #f5c451);
+                    border-left: 1.5px solid var(--th-accent, #f5c451);
+                }
+                .disc-tip-arrow[data-side="top"] {
+                    bottom: -6px;
+                    border-right: 1.5px solid var(--th-accent, #f5c451);
+                    border-bottom: 1.5px solid var(--th-accent, #f5c451);
+                }
+                .disc-tip-arrow[data-side="none"] { display: none; }
+                .disc-tip-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    padding: 8px 10px 8px 12px;
+                    background: var(--th-accent-soft, rgba(245, 196, 81, 0.14));
+                    border-bottom: 1px solid var(--th-line, rgba(255, 255, 255, 0.1));
+                    border-radius: calc(var(--th-radius, 12px) - 2px) calc(var(--th-radius, 12px) - 2px) 0 0;
+                }
+                .disc-tip-title {
+                    font-size: 11.5px;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: 0.05em;
+                    color: var(--th-accent-text, #fde68a);
+                }
+                .disc-tip-close {
+                    border: none;
+                    background: transparent;
+                    color: var(--th-muted, #a1a1aa);
+                    font-size: 16px;
+                    line-height: 1;
+                    padding: 1px 5px;
+                    border-radius: 5px;
+                    cursor: pointer;
+                }
+                .disc-tip-close:hover { background: var(--th-hover); color: var(--th-text); }
+                .disc-tip-body {
+                    padding: 10px 12px;
+                    font-size: 12.5px;
+                    line-height: 1.42;
+                    color: var(--th-text, #f4f4f5);
+                }
+                .disc-tip-actions {
+                    display: flex;
+                    gap: 6px;
+                    padding: 0 12px 10px;
+                }
+                .disc-tip-actions button {
+                    flex: 1;
+                    min-height: 30px;
+                    padding: 5px 8px;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    cursor: pointer;
+                }
+                .disc-tip-progress {
+                    height: 3px;
+                    width: 100%;
+                    background: rgba(255, 255, 255, 0.08);
+                    border-radius: 0 0 calc(var(--th-radius, 12px) - 2px) calc(var(--th-radius, 12px) - 2px);
+                    overflow: hidden;
+                }
+                .disc-tip-progress-fill {
+                    height: 100%;
+                    width: 100%;
+                    background: var(--th-accent, #f5c451);
+                    transform-origin: left center;
+                    animation: disc-tip-countdown ${DISCLAIMER_TIP_MS}ms linear forwards;
+                }
+                .box.disc-tip-box.is-paused .disc-tip-progress-fill {
+                    animation-play-state: paused;
+                }
+                @keyframes disc-tip-countdown {
+                    from { transform: scaleX(1); }
+                    to { transform: scaleX(0); }
+                }
+            `;
+            const tBox = document.createElement('div');
+            tBox.className = 'box disc-tip-box';
+            tBox.setAttribute('role', 'status');
+            tBox.setAttribute('aria-live', 'polite');
+            tBox.innerHTML =
+                '<div class="disc-tip-arrow" data-side="right"></div>' +
+                '<div class="disc-tip-head">' +
+                    '<span class="disc-tip-title">Update Disclaimer</span>' +
+                    '<button type="button" class="disc-tip-close" data-disc-tip="close" aria-label="Dismiss">×</button>' +
+                '</div>' +
+                '<div class="disc-tip-body">Please update the disclaimer so the customer can read and accept it on their end.</div>' +
+                '<div class="disc-tip-actions">' +
+                    '<button type="button" data-disc-tip="no">No Disclaimers</button>' +
+                    '<button type="button" data-disc-tip="yes" class="primary">Pick Disclaimer</button>' +
+                '</div>' +
+                '<div class="disc-tip-progress"><div class="disc-tip-progress-fill"></div></div>';
+
+            attachShadowCss(tShadow, tipCss);
+            tShadow.appendChild(tBox);
+            themedBoxes.add(tBox);
+            applyThemeToBox(tBox);
+
+            disclaimerTipWrapper = tWrap;
+            disclaimerTipBox = tBox;
+            disclaimerTipArrow = tBox.querySelector('.disc-tip-arrow');
+
+            let remainingMs = DISCLAIMER_TIP_MS;
+            let startedAt = 0;
+            let paused = false;
+            const startTipTimer = () => {
+                if (disclaimerTipWrapper !== tWrap) return;
+                if (disclaimerTipTimer) {
+                    clearTimeout(disclaimerTipTimer);
+                    disclaimerTipTimer = 0;
+                }
+                if (remainingMs <= 0) {
+                    closeDisclaimerPrompt(true);
+                    return;
+                }
+                paused = false;
+                startedAt = Date.now();
+                tBox.classList.remove('is-paused');
+                disclaimerTipTimer = setTimeout(() => {
+                    disclaimerTipTimer = 0;
+                    if (disclaimerTipWrapper === tWrap) closeDisclaimerPrompt(true);
+                }, remainingMs);
+            };
+            const pauseTipTimer = () => {
+                if (paused || disclaimerTipWrapper !== tWrap) return;
+                paused = true;
+                if (disclaimerTipTimer) {
+                    clearTimeout(disclaimerTipTimer);
+                    disclaimerTipTimer = 0;
+                }
+                if (startedAt) remainingMs = Math.max(0, remainingMs - (Date.now() - startedAt));
+                startedAt = 0;
+                tBox.classList.add('is-paused');
+            };
+            tBox.addEventListener('pointerenter', pauseTipTimer);
+            tBox.addEventListener('pointerleave', () => {
+                if (!tBox.matches(':focus-within')) startTipTimer();
+            });
+            tBox.addEventListener('focusin', pauseTipTimer);
+            tBox.addEventListener('focusout', () => {
+                requestAnimationFrame(() => {
+                    if (disclaimerTipWrapper === tWrap && !tBox.matches(':hover') && !tBox.matches(':focus-within')) {
+                        startTipTimer();
+                    }
+                });
+            });
+
+            const yesBtn = tBox.querySelector('[data-disc-tip="yes"]');
+            const noBtn = tBox.querySelector('[data-disc-tip="no"]');
+            const closeBtn = tBox.querySelector('[data-disc-tip="close"]');
+            if (yesBtn) yesBtn.addEventListener('click', (e) => { e.stopPropagation(); handleDisclaimerPromptAnswer('yes'); });
+            if (noBtn) noBtn.addEventListener('click', (e) => { e.stopPropagation(); handleDisclaimerPromptAnswer('no'); });
+            if (closeBtn) closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeDisclaimerPrompt(true); });
+
+            openPopover(tWrap, true);
+            positionDisclaimerTip();
+            requestAnimationFrame(() => positionDisclaimerTip());
+            startTipTimer();
+            return true;
+        }
+
+        function refreshDisclaimerUi(options) {
+            const opts = options || {};
+            const choice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
+            const list = Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : [];
+            if (disclaimerTipWrapper && disclaimerTipWrapper.isConnected) {
+                if (isStockMode() || box.classList.contains('collapsed') || choice || list.length > 0) {
+                    closeDisclaimerPrompt(false);
+                } else {
+                    requestAnimationFrame(() => positionDisclaimerTip());
+                }
+            }
+            if (opts.scrollTop && scrollBodyEl && !isStockMode()) {
+                scrollBodyEl.scrollTop = 0;
+            }
+        }
+
         // --- 9B. Popout Shell, Drag & Stock Mode Controller
         function applyWrapperPos(pos) {
             const clamped = clampMenuPos(pos, box);
@@ -23241,12 +24249,18 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             wrapper.style.setProperty('left', Math.round(clamped.left) + 'px', 'important');
             wrapper.style.setProperty('top', Math.round(clamped.top) + 'px', 'important');
             wrapper.style.setProperty('right', 'auto', 'important');
+            positionDisclaimerTip();
         }
 
         function setExpanded(expanded) {
             box.classList.toggle('collapsed', !expanded);
             toggleBtn.textContent = expanded ? 'Hide ▴' : 'Pop Out ▾';
-            if (!expanded) closeToolsDropdown();
+            if (!expanded) {
+                closeToolsDropdown();
+                closeDisclaimerPrompt(false);
+            } else if (createUiReady) {
+                maybeOpenDisclaimerPrompt();
+            }
             requestAnimationFrame(() => applyWrapperPos(menuPos));
         }
         setExpanded(startExpanded);
@@ -23339,6 +24353,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 closeToolsDropdown();
             }
         });
+
 
         menuTabBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -23552,10 +24567,34 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     applyFieldToDom(k, unifiedValues[k]);
                 }
             });
+            const restoredChoice = normalizeDisclaimerChoice(rec.disclaimerChoice);
             if (Array.isArray(rec.disclaimers)) {
                 unifiedValues.disclaimers = rec.disclaimers.slice();
+                unifiedValues.disclaimerChoice = restoredChoice || (unifiedValues.disclaimers.length > 0 ? 'yes' : 'no');
+                if (unifiedValues.disclaimerChoice === 'no') unifiedValues.disclaimers = [];
                 userEditedKeys.add('disclaimers');
+                userEditedKeys.add('disclaimerChoice');
+                if (unifiedValues.disclaimerChoice || unifiedValues.disclaimers.length > 0) closeDisclaimerPrompt(true);
                 syncDropdownCheckboxesFromValues(false);
+            } else if (restoredChoice) {
+                unifiedValues.disclaimerChoice = restoredChoice;
+                if (restoredChoice === 'no') unifiedValues.disclaimers = [];
+                userEditedKeys.add('disclaimerChoice');
+                closeDisclaimerPrompt(true);
+                syncDropdownCheckboxesFromValues(false);
+            }
+            const recTicketId = String(rec.ticketId || '').trim();
+            const sameTicketForProof = Boolean(recTicketId && sessionTicketId && recTicketId === String(sessionTicketId).trim());
+            const restoredRecAcc = sameTicketForProof
+                ? getMatchingDisclaimerAcceptance(unifiedValues, rec.disclaimerAcceptance, sessionTicketId)
+                : null;
+            if (restoredRecAcc) {
+                unifiedValues.disclaimerAcceptance = restoredRecAcc;
+                bridgeDisclaimerAcceptance = restoredRecAcc;
+                lastBridgeDisclaimerKey = getDisclaimerAcceptanceDigestKey(restoredRecAcc);
+                userEditedKeys.add('disclaimerAcceptance');
+            } else {
+                clearDisclaimerAcceptanceState(false);
             }
             if (Array.isArray(rec.equipmentItems) && rec.equipmentItems.length > 0) {
                 unifiedValues.equipmentItems = sanitizeEquipmentItems(rec.equipmentItems);
@@ -23571,6 +24610,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             syncChargeFeeInputsToDom();
             if (fieldsEl && typeof fieldsEl._refreshTriChecks === 'function') fieldsEl._refreshTriChecks();
             flushTicketDraft();
+            renderSigBridgeUi();
             refreshCategoryUi();
             refreshSummaryStrip();
             scheduleTicketAutoSync(true);
@@ -23779,6 +24819,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     : (isTransferActive(unifiedValues) ? 'Service & Transfer Ticket' : 'Customer Ticket (Tech Copy)'),
             });
             if (Array.isArray(unifiedValues.disclaimers)) data.disclaimers = [...unifiedValues.disclaimers];
+            data.disclaimerChoice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
+            data.disclaimerAcceptance = getMatchingDisclaimerAcceptance(
+                data,
+                bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance,
+                sessionTicketId
+            );
             data.customerDroppedOffSigned = Boolean(customerDroppedOffSigned);
             data.signatures = Object.assign({}, capturedSignatures);
             data.signatureMeta = Object.assign({}, capturedSignatureMeta);
@@ -23961,6 +25007,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             });
 
             refreshSectionVisibility();
+            refreshDisclaimerUi();
             if (ownershipWarnEl && stockActive) ownershipWarnEl.hidden = true;
             if (resetBtn) resetBtn.hidden = stockActive;
 
@@ -24867,7 +25914,22 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         // --- 9E. Phone Signature Bridge & Chat Send
         let capturedSignatures = {};
         let capturedSignatureMeta = {};
-        let bridgeDisclaimerAcceptance = null;
+        function getDisclaimerAcceptanceDigestKey(acc) {
+            if (!acc || acc.accepted !== true) return 'none';
+            const keys = Array.isArray(acc.keys) ? acc.keys.slice().sort().join(',') : '';
+            return ['1', acc.hash || '', acc.ticketId || '', acc.acceptedAt || '', acc.signerName || '', keys].join('|');
+        }
+        let bridgeDisclaimerAcceptance = getMatchingDisclaimerAcceptance(unifiedValues, unifiedValues.disclaimerAcceptance, sessionTicketId);
+        function clearDisclaimerAcceptanceState(persist = false) {
+            unifiedValues.disclaimerAcceptance = null;
+            bridgeDisclaimerAcceptance = null;
+            lastBridgeDisclaimerKey = 'none';
+            userEditedKeys.delete('disclaimerAcceptance');
+            if (persist) {
+                flushTicketDraft();
+                scheduleAutoJsonRecord(hasRealSessionId ? 'auto-saved' : 'created', 350);
+            }
+        }
         let bridgeSupportsDisclaimers = false;
         let connectedBridgePort = '';
         let preferredBridgeHost = 'localhost';
@@ -24929,6 +25991,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         function retrySignatureSlot(slot) {
             delete capturedSignatures[slot];
             delete capturedSignatureMeta[slot];
+            if (slot === 'customer') clearDisclaimerAcceptanceState(true);
             renderSigBridgeUi();
             if (!sigViewerModal.hidden) renderSignatureViewerModal();
 
@@ -25072,7 +26135,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         let lastBridgeSigKey = '';
         let lastBridgeSlotsKey = '';
-        let lastBridgeDisclaimerKey = '';
+        let lastBridgeDisclaimerKey = getDisclaimerAcceptanceDigestKey(bridgeDisclaimerAcceptance);
         function renderSigBridgeUi() {
             const activeSlots = getActiveSignatureSlots(unifiedValues);
             const signedCount = activeSlots.filter((s) => Boolean(capturedSignatures[s])).length;
@@ -25100,30 +26163,25 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (sigDisclaimerStateEl) {
                 const selectedDiscs = getSelectedDisclaimers(unifiedValues);
                 const discCount = selectedDiscs.length;
-                if (discCount === 0 || !connectedBridgePort || !bridgeWasReachable) {
+                const matchedAcc = getMatchingDisclaimerAcceptance(
+                    unifiedValues,
+                    bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance,
+                    sessionTicketId
+                );
+                const bridgeOnline = Boolean(connectedBridgePort && bridgeWasReachable);
+                if (discCount === 0 || (!bridgeOnline && !matchedAcc)) {
                     sigDisclaimerStateEl.hidden = true;
                     sigDisclaimerStateEl.classList.remove('accepted');
                 } else {
-                    const selectedKeysSorted = selectedDiscs.map((d) => String(d.key || '')).sort().join(',');
-                    const acceptedKeysSorted = bridgeDisclaimerAcceptance && Array.isArray(bridgeDisclaimerAcceptance.keys)
-                        ? bridgeDisclaimerAcceptance.keys.map((k) => String(k || '')).sort().join(',')
-                        : '';
-                    const isAccepted = Boolean(
-                        bridgeDisclaimerAcceptance &&
-                        bridgeDisclaimerAcceptance.accepted === true &&
-                        String(bridgeDisclaimerAcceptance.ticketId || '') === String(sessionTicketId || '') &&
-                        Number(bridgeDisclaimerAcceptance.count || 0) === discCount &&
-                        acceptedKeysSorted === selectedKeysSorted
-                    );
+                    const isAccepted = Boolean(matchedAcc);
                     const noun = discCount === 1 ? 'disclaimer' : 'disclaimers';
                     let nextText = '';
                     if (isAccepted) {
-                        const when = bridgeDisclaimerAcceptance.acceptedAt
-                            ? ' at ' + new Date(bridgeDisclaimerAcceptance.acceptedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-                            : '';
-                        nextText = '✓ Customer accepted ' + discCount + ' ' + noun + when;
+                        const when = formatDisclaimerAcceptanceTime(matchedAcc.acceptedAt, false);
+                        const who = matchedAcc.signerName ? (' by ' + matchedAcc.signerName) : '';
+                        nextText = '✓ Customer accepted ' + discCount + ' ' + noun + who + (when ? (' at ' + when) : '');
                     } else if (!bridgeSupportsDisclaimers) {
-                        nextText = '⚠ Update & restart node sign.mjs (V17) to require disclaimer acceptance on phone.';
+                        nextText = '⚠ Update & restart node sign.mjs (V18) to require & save disclaimer acceptance.';
                     } else {
                         nextText = '⚠ Waiting for customer to accept ' + discCount + ' ' + noun + ' on signer before signing.';
                     }
@@ -25152,16 +26210,21 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             let shouldRender = false;
             if (Object.prototype.hasOwnProperty.call(payload, 'disclaimerAcceptance')) {
                 bridgeSupportsDisclaimers = true;
-                const acc = payload.disclaimerAcceptance && typeof payload.disclaimerAcceptance === 'object'
-                    ? payload.disclaimerAcceptance
-                    : null;
-                const nextDiscKey = acc
-                    ? [acc.accepted ? '1' : '0', acc.hash || '', acc.ticketId || '', acc.acceptedAt || '', Array.isArray(acc.keys) ? acc.keys.join(',') : ''].join('|')
-                    : 'none';
+                const rawAcc = sanitizeDisclaimerAcceptance(payload.disclaimerAcceptance);
+                const matchedIncoming = rawAcc ? getMatchingDisclaimerAcceptance(unifiedValues, rawAcc, sessionTicketId) : null;
+                const existingSaved = getMatchingDisclaimerAcceptance(unifiedValues, unifiedValues.disclaimerAcceptance, sessionTicketId);
+                const nextAcc = matchedIncoming || existingSaved;
+                const nextDiscKey = getDisclaimerAcceptanceDigestKey(nextAcc);
                 if (nextDiscKey !== lastBridgeDisclaimerKey) {
                     lastBridgeDisclaimerKey = nextDiscKey;
-                    bridgeDisclaimerAcceptance = acc;
+                    bridgeDisclaimerAcceptance = nextAcc;
                     shouldRender = true;
+                    if (matchedIncoming) {
+                        unifiedValues.disclaimerAcceptance = matchedIncoming;
+                        userEditedKeys.add('disclaimerAcceptance');
+                        flushTicketDraft();
+                        scheduleAutoJsonRecord(hasRealSessionId ? 'auto-saved' : 'created', 350);
+                    }
                 }
             }
             if (payload.signatures && typeof payload.signatures === 'object') {
@@ -25242,9 +26305,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         function disconnectBridge() {
             connectedBridgePort = '';
             bridgeWasReachable = false;
-            bridgeDisclaimerAcceptance = null;
+            bridgeDisclaimerAcceptance = getMatchingDisclaimerAcceptance(unifiedValues, unifiedValues.disclaimerAcceptance, sessionTicketId);
             bridgeSupportsDisclaimers = false;
-            lastBridgeDisclaimerKey = '';
+            lastBridgeDisclaimerKey = getDisclaimerAcceptanceDigestKey(bridgeDisclaimerAcceptance);
             lastSyncedPayloadJson = '';
             if (autoSyncTimer) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
             if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
@@ -25451,7 +26514,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             const hasSerial = Boolean(ser && ser.toUpperCase() !== 'N/A');
             const hasParts = Array.isArray(data.buildParts) && data.buildParts.some((p) => String(p.part || '').trim() || String(p.serial || '').trim());
             const hasMoney = hasChargeMoneyValue(data.price) || hasChargeMoneyValue(data.diagnosticFee) || hasChargeMoneyValue(data.serviceCharge);
-            return Boolean(hasRealSessionId || hasCustomer || hasSubject || hasDevice || hasSerial || hasParts || hasMoney);
+            return Boolean(hasRealSessionId || hasCustomer || hasSubject || hasDevice || hasSerial || hasParts || hasMoney || data.disclaimerAcceptance);
         }
         function buildAutoLogDigest(payload) {
             if (!payload) return '';
@@ -25477,7 +26540,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 payload.serviceCharge,
                 payload.price,
                 payload.parts,
+                payload.disclaimerChoice,
                 payload.disclaimers,
+                payload.disclaimerAcceptance
+                    ? [payload.disclaimerAcceptance.acceptedAt, payload.disclaimerAcceptance.hash, payload.disclaimerAcceptance.signerName, payload.disclaimerAcceptance.keys]
+                    : null,
             ]);
         }
         function triggerAutoJsonRecord(actionLabel, replaceKey) {
@@ -25528,6 +26595,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             let preIdTransientKey = '';
             let prevTransientRecordKey = '';
             if (ticketSwitched) {
+                const prevSessionTicketId = sessionTicketId;
+                const prevPromptKey = getDisclaimerPromptKey();
+                const wasPreIdPrompt = Boolean(idSwitched && !hasRealSessionId);
                 const switchingBetweenRealTickets = hasRealSessionId && (idSwitched || dialogSwapped || identitySwitched || forceTicketReset);
                 if (!forceTicketReset) {
                     if (switchingBetweenRealTickets) {
@@ -25544,6 +26614,25 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 lastAutoLogDigest = '';
                 if (liveTicketId) { sessionTicketId = liveTicketId; hasRealSessionId = true; }
                 else if (forceTicketReset || dialogSwapped || identitySwitched) { sessionTicketId = generateTicketId(); hasRealSessionId = false; }
+                if (!forceTicketReset && wasPreIdPrompt && prevSessionTicketId && sessionTicketId && prevSessionTicketId !== sessionTicketId) {
+                    const activePreAcc = sanitizeDisclaimerAcceptance(bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance);
+                    if (activePreAcc && (!activePreAcc.ticketId || activePreAcc.ticketId === prevSessionTicketId)) {
+                        const reboundAcc = Object.assign({}, activePreAcc, { ticketId: sessionTicketId });
+                        unifiedValues.disclaimerAcceptance = reboundAcc;
+                        bridgeDisclaimerAcceptance = reboundAcc;
+                        lastBridgeDisclaimerKey = getDisclaimerAcceptanceDigestKey(reboundAcc);
+                        if (preIdDraftSnapshot && preIdDraftSnapshot.fields && preIdDraftSnapshot.fields.disclaimerAcceptance) {
+                            preIdDraftSnapshot.fields.disclaimerAcceptance = reboundAcc;
+                        }
+                    }
+                }
+                if (!forceTicketReset && wasPreIdPrompt && promptedDisclaimerKeys.has(prevPromptKey)) {
+                    promptedDisclaimerKeys.add(getDisclaimerPromptKey());
+                }
+                if (switchingBetweenRealTickets || dialogSwapped || identitySwitched || forceTicketReset) {
+                    clearDisclaimerAcceptanceState(false);
+                    closeDisclaimerPrompt(false);
+                }
                 unifiedValues.ticketId = sessionTicketId;
                 if (badgeEl && !isStockMode()) badgeEl.textContent = sessionTicketId;
                 if (createSession) createSession.ticketId = sessionTicketId;
@@ -25566,6 +26655,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     unifiedValues.toBranch = '';
                     unifiedValues.sentToTechnician = 'Unassigned';
                     unifiedValues.hideAttBox = true;
+                    unifiedValues.disclaimerChoice = '';
                     unifiedValues.disclaimers = [];
                     unifiedValues.equipmentItems = null;
                     unifiedValues.buildParts = [{ part: '', serial: '', qty: '', price: '', extended: '' }];
@@ -25665,11 +26755,17 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 const savedNext = realKey ? getTicketDraft(realKey) : null;
                 if (preIdDraftSnapshot) {
                     if (savedNext && savedNext.fields) {
+                        const missingFields = {};
+                        const missingKeys = [];
                         Object.entries(savedNext.fields).forEach(([fk, fv]) => {
                             if (!Object.prototype.hasOwnProperty.call(preIdDraftSnapshot.fields || {}, fk) && !userEditedKeys.has(fk)) {
-                                applySavedTicketDraft({ fields: { [fk]: fv }, editedKeys: [fk] }, true);
+                                missingFields[fk] = fv;
+                                missingKeys.push(fk);
                             }
                         });
+                        if (missingKeys.length > 0) {
+                            applySavedTicketDraft({ fields: missingFields, editedKeys: missingKeys }, true);
+                        }
                     }
                     flushTicketDraft(nextSnapshot);
                     if (preIdTransientKey && preIdTransientKey !== realKey) {
@@ -25685,7 +26781,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 const prevDiscKey = JSON.stringify(Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : []);
                 fieldsEl._refreshDisclaimerOptions(!userEditedKeys.has('disclaimers'));
                 const nextDiscKey = JSON.stringify(Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : []);
-                if (prevDiscKey !== nextDiscKey) ticketChanged = true;
+                if (prevDiscKey !== nextDiscKey) {
+                    ticketChanged = true;
+                    if (!getMatchingDisclaimerAcceptance(unifiedValues, bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance, sessionTicketId)) {
+                        clearDisclaimerAcceptanceState(false);
+                    }
+                }
             }
 
             if (chargeUiDirty && !isStockMode()) {
@@ -25693,6 +26794,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             }
 
             refreshPrintDisclaimerHint();
+            refreshDisclaimerUi({ scrollTop: ticketSwitched });
+            if (ticketSwitched && createUiReady) maybeOpenDisclaimerPrompt();
             refreshOwnershipBanner(currentDialog);
             refreshSummaryStrip();
             refreshSyncModeUi();
@@ -25739,7 +26842,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             unifiedValues.toBranch = '';
             unifiedValues.sentToTechnician = 'Unassigned';
             unifiedValues.hideAttBox = true;
+            promptedDisclaimerKeys.delete(getDisclaimerPromptKey());
+            closeDisclaimerPrompt(false);
+            unifiedValues.disclaimerChoice = '';
             unifiedValues.disclaimers = [];
+            clearDisclaimerAcceptanceState(false);
             unifiedValues.equipmentItems = null;
             applyFieldToDom('workDone', '');
             applyFieldToDom('toBranch', '');
@@ -25757,7 +26864,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
 
         const onLiveCrmEvent = (e) => {
             if (syncEngineMode === 'optimized' && e && e.target && e.target.closest) {
-                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) {
+                if (e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-disclaimer-tip-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) {
                     return;
                 }
             }
@@ -25820,8 +26927,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             retryAllBtn.addEventListener('click', () => {
                 capturedSignatures = {};
                 capturedSignatureMeta = {};
-                bridgeDisclaimerAcceptance = null;
-                lastBridgeDisclaimerKey = 'none';
+                clearDisclaimerAcceptanceState(true);
                 renderSigBridgeUi();
                 renderSignatureViewerModal();
                 if (connectedBridgePort) {
@@ -25839,8 +26945,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                     .then((resp) => {
                         capturedSignatures = {};
                         capturedSignatureMeta = {};
-                        bridgeDisclaimerAcceptance = null;
-                        lastBridgeDisclaimerKey = 'none';
+                        clearDisclaimerAcceptanceState(true);
                         if (resp) applyBridgeState(resp);
                         renderSigBridgeUi();
                     })
@@ -25898,7 +27003,9 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
 
         if (sigChatBtn) {
-            sigChatBtn.addEventListener('click', () => triggerChatSend());
+            sigChatBtn.addEventListener('click', () => {
+                triggerChatSend();
+            });
         }
 
         const guardEl = box.querySelector('.print-guard');
@@ -26193,13 +27300,18 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (!hintEl) return;
             const cat = normalizeDisclaimerCategory(unifiedValues.category);
             const list = Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : [];
+            const choice = normalizeDisclaimerChoice(unifiedValues.disclaimerChoice);
             const needsWarn = needsPrintDisclaimerPrompt(unifiedValues);
             const complicated = isComplicatedRepair(unifiedValues);
-            const nextKey = (needsWarn ? '1' : '0') + '|' + (complicated ? '1' : '0') + '|' + list.length + '|' + cat;
+            const nextKey = (needsWarn ? '1' : '0') + '|' + (complicated ? '1' : '0') + '|' + choice + '|' + list.length + '|' + cat;
             if (nextKey === lastDisclaimerHintKey) return;
             lastDisclaimerHintKey = nextKey;
             hintEl.classList.toggle('warn', needsWarn);
-            if (list.length === 0) {
+            if (choice === 'no' && list.length === 0) {
+                hintEl.textContent = 'No disclaimers selected — proceeding without repair disclaimers (you can still add them at the top anytime).';
+            } else if (choice === '' && list.length === 0) {
+                hintEl.textContent = 'No disclaimers added yet — use the Repair Service Disclaimers dropdown at the top if any apply.';
+            } else if (list.length === 0) {
                 if (cat === 'Printers & scanners') {
                     hintEl.textContent = '⚠ Printers & scanners: Attach Ink / Toner Supply or Hardware disclaimer before printing.';
                 } else if (cat === 'Laptops & desktops') {
@@ -26210,7 +27322,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             } else if (complicated && needsWarn && cat === 'Laptops & desktops') {
                 hintEl.textContent = '⚠ Complicated repair detected — consider adding Screen or Board disclaimer.';
             } else {
-                hintEl.textContent = cat + ': Selected disclaimers will print on Customer Copy.';
+                hintEl.textContent = cat + ': Selected disclaimers print on Customer Copy & in small print on Tech Copy.';
             }
         }
 
@@ -26230,6 +27342,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 }
             }
             refreshPrintDisclaimerHint();
+            refreshDisclaimerUi();
         }
 
         function performActualPrint(data) {
@@ -26284,7 +27397,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                         const next = new Set(Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : []);
                         if (cb.checked) next.add(disc.key); else next.delete(disc.key);
                         unifiedValues.disclaimers = Array.from(next);
+                        if (unifiedValues.disclaimers.length > 0) {
+                            unifiedValues.disclaimerChoice = 'yes';
+                            userEditedKeys.add('disclaimerChoice');
+                        }
                         userEditedKeys.add('disclaimers');
+                        if (!getMatchingDisclaimerAcceptance(unifiedValues, bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance, sessionTicketId)) {
+                            clearDisclaimerAcceptanceState(false);
+                        }
                         syncDropdownCheckboxesFromValues(false);
                         updateConfirmText();
                         flushTicketDraft();
@@ -26306,7 +27426,21 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         }
 
         if (guardCancelBtn && guardEl) guardCancelBtn.addEventListener('click', () => { guardEl.hidden = true; });
-        if (guardConfirmBtn && guardEl) guardConfirmBtn.addEventListener('click', () => { guardEl.hidden = true; performActualPrint(currentData()); });
+        if (guardConfirmBtn && guardEl) guardConfirmBtn.addEventListener('click', () => {
+            guardEl.hidden = true;
+            const list = Array.isArray(unifiedValues.disclaimers) ? unifiedValues.disclaimers : [];
+            if (list.length === 0) {
+                unifiedValues.disclaimerChoice = 'no';
+                userEditedKeys.add('disclaimerChoice');
+                userEditedKeys.add('disclaimers');
+                clearDisclaimerAcceptanceState(false);
+                syncDropdownCheckboxesFromValues(false);
+                renderSigBridgeUi();
+                flushTicketDraft();
+                scheduleTicketAutoSync(true);
+            }
+            performActualPrint(currentData());
+        });
 
         renderUnifiedFields(fieldsEl, noteEl, (editedKey) => {
             userEditedKeys.add(editedKey);
@@ -26316,19 +27450,56 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (['device', 'serial', 'category', 'accessories'].includes(editedKey) && !userEditedKeys.has('equipmentItems')) {
                 if (typeof fieldsEl._refreshEquipmentEditor === 'function') fieldsEl._refreshEquipmentEditor();
             }
-            if (['toBranch', 'sentToTechnician', 'hideAttBox', 'disclaimers'].includes(editedKey)) {
-                if (editedKey !== 'disclaimers') printedTickets.delete(sessionTicketId);
+            if (['toBranch', 'sentToTechnician', 'hideAttBox', 'disclaimers', 'disclaimerChoice'].includes(editedKey)) {
+                if (editedKey === 'disclaimers' || editedKey === 'disclaimerChoice') {
+                    if (!getMatchingDisclaimerAcceptance(unifiedValues, bridgeDisclaimerAcceptance || unifiedValues.disclaimerAcceptance, sessionTicketId)) {
+                        clearDisclaimerAcceptanceState(false);
+                    }
+                } else {
+                    printedTickets.delete(sessionTicketId);
+                }
                 renderSigBridgeUi();
             }
             refreshSummaryStrip();
             refreshPrintDisclaimerHint();
+            refreshDisclaimerUi();
             if (typeof syncChatMessageUi === 'function') syncChatMessageUi();
             if (typeof fieldsEl._updateTransferStatus === 'function') fieldsEl._updateTransferStatus();
-            if (editedKey === 'disclaimers' || editedKey === 'equipmentItems') flushTicketDraft();
+            if (editedKey === 'disclaimers' || editedKey === 'disclaimerChoice' || editedKey === 'equipmentItems') flushTicketDraft();
             else persistTicketDraft();
-            scheduleTicketAutoSync(editedKey === 'disclaimers');
+            scheduleTicketAutoSync(editedKey === 'disclaimers' || editedKey === 'disclaimerChoice');
             scheduleAutoJsonRecord(hasRealSessionId ? 'auto-saved' : 'created', 850);
         });
+
+        function handleDisclaimerPromptAnswer(answer) {
+            const nextChoice = normalizeDisclaimerChoice(answer);
+            if (!nextChoice) { closeDisclaimerPrompt(true); return; }
+            closeDisclaimerPrompt(true);
+            unifiedValues.disclaimerChoice = nextChoice;
+            userEditedKeys.add('disclaimerChoice');
+            if (nextChoice === 'no') {
+                unifiedValues.disclaimers = [];
+                userEditedKeys.add('disclaimers');
+                clearDisclaimerAcceptanceState(false);
+                if (fieldsEl) {
+                    fieldsEl.querySelectorAll('.disclaimer-dropdown-menu').forEach((m) => { m.hidden = true; });
+                    fieldsEl.querySelectorAll('.disclaimer-dropdown-btn.open').forEach((b) => { b.classList.remove('open'); });
+                }
+            }
+            syncDropdownCheckboxesFromValues(false);
+            renderSigBridgeUi();
+            refreshSummaryStrip();
+            refreshPrintDisclaimerHint();
+            if (typeof syncChatMessageUi === 'function') syncChatMessageUi();
+            flushTicketDraft();
+            scheduleTicketAutoSync(true);
+            scheduleAutoJsonRecord(hasRealSessionId ? 'auto-saved' : 'created', 850);
+            if (nextChoice === 'yes') {
+                if (activeMenuTab !== 'details' && !isStockMode()) setActiveMenuTab('details');
+                focusDisclaimerCard(true, true);
+            }
+        }
+
         rebuildFieldInputMap();
         refreshAutoscaleUi();
         refreshSummaryStrip();
@@ -26336,6 +27507,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         refreshOwnershipBanner(initialDialogEl);
         refreshSyncModeUi();
         refreshCategoryUi();
+        refreshDisclaimerUi({ scrollTop: true });
 
         let initialBridgePort = DEFAULT_BRIDGE_PORT;
         try {
@@ -26712,9 +27884,14 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
             if (emailModalEl && !emailModalEl.hidden) { emailModalEl.hidden = true; return; }
             if (stockCtrl && stockCtrl.isGuardOpen()) { stockCtrl.closeGuard(); return; }
             if (guardEl && !guardEl.hidden) { guardEl.hidden = true; return; }
+            if (disclaimerTipWrapper && disclaimerTipWrapper.isConnected) { closeDisclaimerPrompt(true); return; }
             if (sigViewerModal && !sigViewerModal.hidden) { sigViewerModal.hidden = true; return; }
             if (autoscaleWrapper && autoscaleWrapper.isConnected) closeAutoscalePopup();
         };
+        const onScrollBodyForTip = () => {
+            if (disclaimerTipWrapper && disclaimerTipWrapper.isConnected) positionDisclaimerTip();
+        };
+        if (scrollBodyEl) scrollBodyEl.addEventListener('scroll', onScrollBodyForTip, { passive: true });
         window.addEventListener('resize', onWindowResize);
         window.addEventListener('keydown', onWindowKeydown);
 
@@ -26740,9 +27917,11 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 if (stockCtrl) stockCtrl.destroy();
                 closeChargeTotalConfirmModal();
                 closeAutoscalePopup();
+                closeDisclaimerPrompt(false);
                 disconnectBridge();
                 document.removeEventListener('input', onLiveCrmEvent, true);
                 document.removeEventListener('change', onLiveCrmEvent, true);
+                if (scrollBodyEl) scrollBodyEl.removeEventListener('scroll', onScrollBodyForTip);
                 window.removeEventListener('resize', onWindowResize);
                 window.removeEventListener('keydown', onWindowKeydown);
                 if (liveObserver) liveObserver.disconnect();
@@ -26825,6 +28004,8 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
         shadow.appendChild(box);
         openPopover(wrapper, true);
         activeCreatePage = wrapper;
+        createUiReady = true;
+        maybeOpenDisclaimerPrompt();
         requestAnimationFrame(() => applyWrapperPos(menuPos));
     }
 
@@ -26970,12 +28151,12 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
     };
     const onPopOrHash = () => setTimeout(onNavRefresh, 50);
     const onDocChange = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-disclaimer-tip-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
         watchTicketForm();
     };
     let clickWatchTimer = null;
     const onDocClick = (e) => {
-        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
+        if (e && e.target && e.target.closest && e.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-disclaimer-tip-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) return;
         if (clickWatchTimer) clearTimeout(clickWatchTimer);
         clickWatchTimer = setTimeout(() => {
             clickWatchTimer = null;
@@ -27025,7 +28206,7 @@ v4.26 (Ticket Helper) - Customer Copy, Auto-Log & Standalone Drawers
                 let relevant = false;
                 for (const m of mutations) {
                     if (isQolAvatarNode(m.target)) continue;
-                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) continue;
+                    if (m.target && m.target.closest && m.target.closest('#tm-create-wrapper, #tm-transfer-wrapper, #tm-build-wrapper, #tm-autoscale-wrapper, #tm-notice-wrapper, #tm-changelog-wrapper, #tm-update-check-wrapper, #tm-shortcuts-wrapper, #tm-barcode-scan-wrapper, #tm-barcode-gen-wrapper, #tm-charge-warn-wrapper, #tm-disclaimer-tip-wrapper, #tm-theme-editor, #tm-theme-ui, #tm-theme-hint, #tm-command-palette')) continue;
                     if (m.target === document.documentElement) { relevant = true; break; }
                     if (m.type === 'attributes' && m.target && m.target.tagName === 'DIALOG') { relevant = true; break; }
                     if (m.type === 'childList') {
